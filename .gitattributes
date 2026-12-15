@@ -1,0 +1,20 @@
+* text=auto eol=lf
+
+# binary artefacts
+*.pt binary
+*.pth binary
+*.npz binary
+*.parquet binary
+*.png binary
+*.jpg binary
+*.pdf binary
+*.task binary
+*.tflite binary
+*.zip binary
+
+# keep model bundles / figures out of textual diffs
+weights/*.pt binary
+
+# markdown/JSON diffs readable
+*.md text
+*.json text

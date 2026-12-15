@@ -1,0 +1,41 @@
+# --- python / tooling ---
+.venv/
+venv/
+__pycache__/
+*.py[cod]
+.ipynb_checkpoints/
+*.egg-info/
+
+# --- generated / local data (regenerate with scripts/) ---
+cache/
+runtime/
+logs/
+*.log
+scripts.zip
+
+# --- checkpoints: only weights/ ships bundles; raw training checkpoints stay local ---
+runs/**/*.pt
+ckpt.pt
+best.pt
+
+# --- duplicated per-run metadata (one canonical copy lives in splits/) ---
+runs/*/split_keys.json
+runs/*/step_telemetry.csv
+
+# --- local-only notes and paper-prep helpers ---
+.kiro/
+reports/MANUSCRIPT_UPDATE_LOG.md
+reports/PDF_FIX_CHECKLIST.md
+reports/figures/
+scripts/build_ch4_compact_graphs.py
+scripts/build_chapter_kit.py
+scripts/build_paper_ready_assets.py
+scripts/build_updated_manuscript_docx.py
+
+# --- os junk ---
+.DS_Store
+Thumbs.db
+*.tmp
+
+# local agent instructions
+AGENTS.md

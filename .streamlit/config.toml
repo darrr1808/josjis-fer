@@ -1,0 +1,15 @@
+[server]
+headless = true
+maxUploadSize = 10
+# The repo root holds a 6.8 GB runs/ tree; watching it is pointless work for the UI.
+fileWatcherType = "poll"
+
+[browser]
+gatherUsageStats = false
+
+[theme]
+base = "light"
+primaryColor = "#4F6EF7"
+
+[client]
+toolbarMode = "minimal"

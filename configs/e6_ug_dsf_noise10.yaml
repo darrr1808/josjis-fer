@@ -1,0 +1,4 @@
+inherit: e5_ug_dsf.yaml
+exp_name: e6_ug_dsf_noise10
+data:
+  label_noise: 0.10

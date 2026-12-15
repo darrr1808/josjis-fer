@@ -1,0 +1,20 @@
+{
+ "run_name": "e1_resnet18_darkaug_s43",
+ "model": "resnet18_rgb",
+ "seed": 43,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 11.180103,
+ "total_train_sec": 2405.2694037996407,
+ "total_samples_seen": 331290,
+ "mean_sps": 137.7350909119187,
+ "p50_sps": 170.012,
+ "p95_step_ms": 206.82149999999996,
+ "pct_steps_microchunked": 5.520231213872832,
+ "best_epoch_f1": 23,
+ "best_val_f1": 0.8026458281752891,
+ "best_val_loss": 0.4702141582965851
+}

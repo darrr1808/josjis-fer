@@ -1,0 +1,4 @@
+inherit: base.yaml
+exp_name: e3_mod_resnet18_rgb
+model:
+  name: mod_resnet18_rgb

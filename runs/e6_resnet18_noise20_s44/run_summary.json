@@ -1,0 +1,20 @@
+{
+ "run_name": "e6_resnet18_noise20_s44",
+ "model": "resnet18_rgb",
+ "seed": 44,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 11.180103,
+ "total_train_sec": 1802.6946517999313,
+ "total_samples_seen": 331290,
+ "mean_sps": 183.7748837104597,
+ "p50_sps": 199.40949999999998,
+ "p95_step_ms": 165.26049999999998,
+ "pct_steps_microchunked": 0.8959537572254336,
+ "best_epoch_f1": 5,
+ "best_val_f1": 0.6910040521873191,
+ "best_val_loss": 0.780251145362854
+}

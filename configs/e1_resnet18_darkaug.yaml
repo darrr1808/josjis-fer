@@ -1,0 +1,7 @@
+inherit: e1_resnet18_rgb.yaml
+exp_name: e1_resnet18_darkaug
+data:
+  modality_dropout:
+    enabled: true
+    geo_drop_p: 0.0
+    rgb_degrade_p: 0.15

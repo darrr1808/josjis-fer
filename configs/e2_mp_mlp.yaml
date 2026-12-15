@@ -1,0 +1,9 @@
+inherit: base.yaml
+exp_name: e2_mp_mlp
+model:
+  name: mp_mlp
+  pretrained: false
+train:
+  epochs: 60
+  lr: 1.0e-3
+  weight_decay: 0.01

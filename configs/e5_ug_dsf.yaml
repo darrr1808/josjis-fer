@@ -1,0 +1,7 @@
+inherit: base.yaml
+exp_name: e5_ug_dsf
+model:
+  name: ug_dsf
+data:
+  modality_dropout:
+    enabled: true

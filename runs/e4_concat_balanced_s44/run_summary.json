@@ -1,0 +1,20 @@
+{
+ "run_name": "e4_concat_balanced_s44",
+ "model": "concat_balanced",
+ "seed": 44,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 12.398471,
+ "total_train_sec": 2511.9076858999906,
+ "total_samples_seen": 331290,
+ "mean_sps": 131.8878085606487,
+ "p50_sps": 136.36149999999998,
+ "p95_step_ms": 246.13,
+ "pct_steps_microchunked": 0.28901734104046245,
+ "best_epoch_f1": 30,
+ "best_val_f1": 0.7825125171659005,
+ "best_val_loss": 0.5092726945877075
+}

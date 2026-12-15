@@ -1,0 +1,11 @@
+inherit: e5_ug_dsf.yaml
+exp_name: smoke_ug_dsf
+paths:
+  features: cache/rafdb_mediapipe_smoke.parquet
+data:
+  num_workers: 0
+  subset_from_cache: true
+train:
+  epochs: 1
+  max_train_batches: 2
+  max_val_batches: 1

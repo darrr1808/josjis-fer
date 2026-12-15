@@ -1,0 +1,13 @@
+inherit: base.yaml
+exp_name: e5_ug_dsf_v2
+model:
+  name: ug_dsf_v2
+data:
+  modality_dropout:
+    enabled: true
+    geo_drop_p: 0.10
+    rgb_degrade_p: 0.10
+optim:
+  no_decay_1d: true
+train:
+  ema_decay: 0.995

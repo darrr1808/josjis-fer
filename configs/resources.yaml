@@ -1,0 +1,16 @@
+# ResourceGovernor limits. Live-editable via runtime/control.json or [+]/[-] keys.
+poll_s: 2.0
+cpu_soft: 90
+cpu_hard: 95
+ram_soft: 85
+ram_hard: 92
+vram_soft_gb: 7.0
+vram_hard_gb: 7.8
+sleep_min_s: 0.03
+sleep_max_s: 0.30
+cooldown_s: 5.0
+min_chunk: 8
+recovery_s: 20.0          # calm time before stepping sleep/chunk back up
+halve_chunk_on_throttle: true   # in THROTTLED mode (pressure >= 0.5) split batch via grad accumulation
+key_step_cpu: 5           # [+]/[-] shift cpu/ram limits by this many %
+key_step_vram_gb: 0.5

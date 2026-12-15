@@ -1,0 +1,254 @@
+"""Load exported model bundles and run inference (single image or batch).
+
+A *bundle* is a self-contained dict saved with torch.save:
+
+    public_id / public_name / seed / format / source_run / source_best_pt_sha256
+    state        compressed state dict (fp32 | fp16 | int8, see src.quantize)
+    cfg          slim config (cfg["model"] + cfg["data"]["image_size"])
+    scaler       GeoScaler state (14 landmark ratios)
+    class_names  7 RAF-DB class names
+    temperature / temperature_tb / bias_tb   post-hoc calibration from eval.json
+    metrics_clean  acc / macro_f1 / ece_pre / ece_ts (from eval.json)
+
+Quick use:
+
+    from src.inference import ModelBundle, extract_geo
+    b = ModelBundle.from_file("weights/E5_s42.pt")
+    out = b.predict_image(rgb_uint8_hw3, extractor=mp_extractor)
+    out["label"], out["probs"], out["w_geo"]
+
+Extra seeds (s43/s44) live in GitHub Releases; ``ensure_weights`` downloads one and
+verifies its SHA-256 against ``weights/SHA256SUMS`` before returning the path.
+"""
+from __future__ import annotations
+
+import hashlib
+import os
+import urllib.error
+import urllib.request
+from pathlib import Path
+
+import numpy as np
+import torch
+import torchvision.transforms as T
+
+from src.data import IMAGENET_MEAN, IMAGENET_STD, GeoScaler
+from src.metrics import softmax_np
+from src.models import USES_GEO, build_model
+from src.quantize import dequantize_state, state_nbytes
+from src.stress import apply_condition
+
+ROOT = Path(__file__).resolve().parents[1]
+WEIGHTS_DIR = ROOT / "weights"
+
+CLASS_NAMES = ["Surprise", "Fear", "Disgust", "Happiness", "Sadness", "Anger", "Neutral"]
+
+# GitHub Releases location for extra seeds (filled when the repo is published).
+RELEASE_REPO = "darrr1808/josjis-fer"
+RELEASE_TAG = "v1.0-weights"
+BUNDLE_VERSION = 1
+
+
+# --------------------------------------------------------------------------- files
+def sha256_file(path: Path | str) -> str:
+    h = hashlib.sha256()
+    with open(path, "rb") as f:
+        for chunk in iter(lambda: f.read(8 << 20), b""):
+            h.update(chunk)
+    return h.hexdigest()
+
+
+def load_checksums(weights_dir: Path | None = None) -> dict[str, str]:
+    """Read weights/SHA256SUMS -> {filename: sha256}."""
+    wd = Path(weights_dir or WEIGHTS_DIR)
+    p = wd / "SHA256SUMS"
+    out: dict[str, str] = {}
+    if not p.exists():
+        return out
+    for line in p.read_text(encoding="utf-8").splitlines():
+        parts = line.split()
+        if len(parts) == 2 and len(parts[0]) == 64:
+            out[parts[1].lstrip("*")] = parts[0]
+    return out
+
+
+def ensure_weights(public_id: str, seed: int = 42, weights_dir: Path | None = None,
+                   allow_download: bool = True, repo: str = RELEASE_REPO,
+                   tag: str = RELEASE_TAG, timeout: int = 180) -> Path:
+    """Return the path of weights/<public_id>_s<seed>.pt, downloading from the
+    GitHub Release if it is not present locally. SHA-256 is verified when the
+    filename is listed in weights/SHA256SUMS."""
+    wd = Path(weights_dir or WEIGHTS_DIR)
+    wd.mkdir(parents=True, exist_ok=True)
+    name = f"{public_id}_s{seed}.pt"
+    target = wd / name
+    sums = load_checksums(wd)
+
+    if target.exists():
+        if name in sums and sha256_file(target) != sums[name]:
+            raise ValueError(f"checksum mismatch for existing {target} — delete it and retry")
+        return target
+
+    if not allow_download:
+        raise FileNotFoundError(target)
+
+    url = f"https://github.com/{repo}/releases/download/{tag}/{name}"
+    part = target.with_suffix(".pt.part")
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as r, open(part, "wb") as f:
+            while True:
+                buf = r.read(1 << 20)
+                if not buf:
+                    break
+                f.write(buf)
+    except (urllib.error.URLError, urllib.error.HTTPError, TimeoutError) as e:
+        part.unlink(missing_ok=True)
+        raise FileNotFoundError(
+            f"{name} is not in weights/ and could not be downloaded from {url} ({e})"
+        ) from e
+
+    if name in sums:
+        got = sha256_file(part)
+        if got != sums[name]:
+            part.unlink(missing_ok=True)
+            raise ValueError(f"checksum mismatch for downloaded {name}: {got} != {sums[name]}")
+    os.replace(part, target)
+    return target
+
+
+# ----------------------------------------------------------------------- transforms
+def build_eval_transform(image_size: int = 224):
+    return T.Compose([T.ToPILImage(), T.Resize((image_size, image_size)), T.ToTensor(),
+                      T.Normalize(IMAGENET_MEAN, IMAGENET_STD)])
+
+
+def extract_geo(rgb: np.ndarray, extractor, scaler: GeoScaler):
+    """MediaPipe on one RGB uint8 image -> (66-d scaled geo vector, m, c, raw dict)."""
+    out = extractor(rgb)
+    m = float(out["detected"])
+    c = float(out["det_conf"]) if m else 0.0
+    g = np.concatenate([np.asarray(out["blendshapes"], np.float32),
+                        scaler.transform(np.asarray(out["geo"], np.float32))]).astype(np.float32)
+    if m == 0.0:
+        g[:] = 0.0
+        c = 0.0
+    return g, m, c, out
+
+
+# -------------------------------------------------------------------------- bundle
+class ModelBundle:
+    """A trained model + its preprocessing/calibration, loaded from a weights/*.pt file."""
+
+    def __init__(self, data: dict, path: Path | None = None):
+        self.raw = data
+        self.path = Path(path) if path else None
+        self.public_id: str = data["public_id"]
+        self.public_name: str = data.get("public_name", self.public_id)
+        self.seed: int = int(data.get("seed", 42))
+        self.format: str = data.get("format", "fp32")
+        self.source_run: str | None = data.get("source_run")
+        self.cfg: dict = data["cfg"]
+        self.state: dict = data["state"]
+        self.scaler = GeoScaler.from_state(data["scaler"]) if data.get("scaler") else None
+        self.class_names: list[str] = data.get("class_names") or CLASS_NAMES
+        self.temperature: float = float(data.get("temperature", 1.0) or 1.0)
+        self.temperature_tb = data.get("temperature_tb")
+        self.bias_tb = data.get("bias_tb")
+        self.metrics_clean: dict = data.get("metrics_clean") or {}
+        self.compression: dict = data.get("compression") or {}
+        self.image_size: int = int((self.cfg.get("data") or {}).get("image_size", 224))
+        self.geo_dim: int = int(self.cfg["model"].get("geo_dim", 66))
+        self.model_name: str = self.cfg["model"]["name"]
+        self.uses_geo: bool = self.model_name in USES_GEO
+        self._model: torch.nn.Module | None = None
+        self._tf = None
+
+    # -- loading -------------------------------------------------------------
+    @classmethod
+    def from_file(cls, path: Path | str, verify: bool = True) -> "ModelBundle":
+        path = Path(path)
+        if verify and path.name in load_checksums(path.parent):
+            if sha256_file(path) != load_checksums(path.parent)[path.name]:
+                raise ValueError(f"checksum mismatch for {path} — corrupt or tampered file")
+        # Trusted artifact: written by scripts/export_bundles.py in this repo (or a
+        # release asset whose SHA-256 was verified above). It contains only tensors
+        # + plain dicts/lists, no custom classes.
+        data = torch.load(path, map_location="cpu", weights_only=False)
+        return cls(data, path)
+
+    @property
+    def model(self) -> torch.nn.Module:
+        if self._model is None:
+            m = build_model(self.cfg)
+            m.load_state_dict(dequantize_state(self.state))
+            m.eval()
+            self._model = m
+        return self._model
+
+    def num_params(self) -> int:
+        return int(sum(p.numel() for p in self.model.parameters()))
+
+    def storage_bytes(self) -> int:
+        return int(state_nbytes(self.state))
+
+    # -- inference -----------------------------------------------------------
+    def predict_tensor(self, img: torch.Tensor, geo: torch.Tensor | None = None,
+                       m: torch.Tensor | None = None, c: torch.Tensor | None = None,
+                       device: str | torch.device = "cpu") -> dict[str, np.ndarray]:
+        model = self.model.to(device).eval()
+        B = img.shape[0]
+        if geo is None:
+            geo = torch.zeros(B, self.geo_dim)
+        if m is None:
+            m = torch.ones(B)
+        if c is None:
+            c = torch.ones(B)
+        with torch.no_grad():
+            out = model(img.to(device), geo.to(device), m.to(device), c.to(device))
+        res = {"logits": out["logits"].float().cpu().numpy()}
+        for k in ("w_geo", "w_rgb", "s_rgb", "s_geo"):
+            if k in out:
+                res[k] = out[k].float().cpu().numpy()
+        return res
+
+    def predict_image(self, rgb: np.ndarray, extractor=None, condition: str = "clean",
+                      device: str | torch.device = "cpu", temperature: float | None = None) -> dict:
+        """One RGB uint8 image (H, W, 3) -> probs, label, gate values and extras."""
+        img = apply_condition(rgb, condition) if condition and condition != "clean" else rgb
+        if self._tf is None:
+            self._tf = build_eval_transform(self.image_size)
+        x = self._tf(np.ascontiguousarray(img)).unsqueeze(0)
+
+        mp_out = None
+        if self.uses_geo:
+            if extractor is None:
+                raise ValueError("this model uses the geometric stream; pass a MediaPipeExtractor")
+            g, mm, cc, mp_out = extract_geo(img, extractor, self.scaler)
+        else:
+            g, mm, cc = np.zeros(self.geo_dim, np.float32), 1.0, 1.0
+
+        res = self.predict_tensor(x, torch.from_numpy(g)[None], torch.tensor([mm]),
+                                  torch.tensor([cc]), device)
+        logits = res["logits"][0]
+        T_ = float(temperature if temperature is not None else self.temperature)
+        probs = softmax_np(logits[None], T_)[0]
+        pred = int(np.argmax(logits))
+        out = {
+            "logits": logits,
+            "probs": probs,
+            "probs_raw": softmax_np(logits[None], 1.0)[0],
+            "pred": pred,
+            "label": self.class_names[pred],
+            "confidence": float(probs[pred]),
+            "temperature": T_,
+            "m": float(mm),
+            "c": float(cc),
+            "geo_vector": g,
+            "uses_geo": self.uses_geo,
+        }
+        for k in ("w_geo", "w_rgb", "s_rgb", "s_geo"):
+            if k in res:
+                out[k] = float(res[k][0])
+        if mp_out is not None:
+            out["mp"] = mp_out
+        return out

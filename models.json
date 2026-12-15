@@ -1,0 +1,1474 @@
+{
+  "schema": "josjis-fer-models/1",
+  "generated_at_wib": "2026-12-14T16:38:24+07:00",
+  "task": "7-class facial expression recognition (RAF-DB, single-label subset)",
+  "class_names": [
+    "Surprise",
+    "Fear",
+    "Disgust",
+    "Happiness",
+    "Sadness",
+    "Anger",
+    "Neutral"
+  ],
+  "dataset": {
+    "name": "RAF-DB single-label 7-class",
+    "total": 15339,
+    "train": 11043,
+    "val": 1228,
+    "test": 3068,
+    "val_fraction": 0.1,
+    "split_seed": 42
+  },
+  "bundle_policy": {
+    "dir": "weights/",
+    "seed_in_repo": 42,
+    "n_bundles": 7,
+    "format_gate": "INT8 if argmax_agreement>=99.8% and ECE_drift<0.002 else fp16",
+    "extra_seeds": "GitHub Releases (see weights/SHA256SUMS + src/inference.py ensure_weights)"
+  },
+  "counts": {
+    "published_models": 10,
+    "in_repo_bundles": 7,
+    "release_checkpoints": 21,
+    "legacy_runs": 10
+  },
+  "models": [
+    {
+      "id": "E1",
+      "name": "ResNet-18 baseline",
+      "architecture": "resnet18_rgb",
+      "uses_geo": false,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 11.180103,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 4.646724444844748,
+        "std": 0.7587413632114341,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.018105939379481,
+        "std": 0.020916477985134477,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E1_s42.pt",
+        "bytes": 22413632,
+        "sha256": "88ff54f4e2104f18f3b372fc8feff5c1347b3133fee6a51a71c02baa9fe81c7c",
+        "format": "fp16",
+        "temperature": 1.0128607428432193
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e1_resnet18_rgb_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e1_resnet18_rgb_s44"
+        }
+      ],
+      "source_runs": [
+        "e1_resnet18_rgb_s42",
+        "e1_resnet18_rgb_s43",
+        "e1_resnet18_rgb_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8599521946979575,
+            "std": 0.0024025797900364765,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7866608815041953,
+            "std": 0.0008428835861223632,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.01717795726431551,
+            "std": 0.0015116254213231987,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.018157266536933964,
+            "std": 0.003042127310281989,
+            "n": 3
+          },
+          "ece_tb": null,
+          "nll_pre": {
+            "mean": 0.4524277051289876,
+            "std": 0.010337420338084326,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.4529821475346883,
+            "std": 0.010608974984356166,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.21079580763573505,
+            "std": 0.006351345813345223,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.21074605832916227,
+            "std": 0.0062326937474994504,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7866608815041953,
+            "std": 0.0008428835861223632,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7669090471822083,
+            "std": 0.008475098846564558,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7472797283896807,
+            "std": 0.0015672140020278546,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.6977498840007662,
+            "std": 0.012956481616938702,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.599995471176225,
+            "std": 0.005398946531302231,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.5998212707172883,
+            "std": 0.01761887125804892,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E1_darkaug",
+      "name": "ResNet-18 + Dark Augmentation",
+      "architecture": "resnet18_rgb",
+      "uses_geo": false,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 11.180103,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 4.239615555707132,
+        "std": 0.7670706522452412,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.0284440560866537,
+        "std": 0.0345162705715498,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E1_darkaug_s42.pt",
+        "bytes": 22420080,
+        "sha256": "728637e2bfc5ecdcb11d37e190b4375ce1c33dcabb0dbe9d52c6dff30d9a9329",
+        "format": "fp16",
+        "temperature": 1.0668011075460306
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e1_resnet18_darkaug_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e1_resnet18_darkaug_s44"
+        }
+      ],
+      "source_runs": [
+        "e1_resnet18_darkaug_s42",
+        "e1_resnet18_darkaug_s43",
+        "e1_resnet18_darkaug_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8597348978704912,
+            "std": 0.0077155674826514566,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7919349717031817,
+            "std": 0.013222094683830305,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.01855616001286799,
+            "std": 0.004586607899249186,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.02072301330040816,
+            "std": 0.003175195647641419,
+            "n": 3
+          },
+          "ece_tb": {
+            "mean": 0.01645536779300109,
+            "std": 0.0014271461733916491,
+            "n": 3
+          },
+          "nll_pre": {
+            "mean": 0.4464290936787923,
+            "std": 0.010169477227911096,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.4473881125450134,
+            "std": 0.009089729768452216,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.20886589369889866,
+            "std": 0.006201860889187647,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.20893597653068338,
+            "std": 0.005996164046568814,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7919349717031817,
+            "std": 0.013222094683830305,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7754291014298166,
+            "std": 0.007280737698100696,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7641419611960707,
+            "std": 0.008896748490384559,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.7431566326294129,
+            "std": 0.011426137432197793,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.5909152365189901,
+            "std": 0.011539125997049936,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.6235282135596661,
+            "std": 0.00958890175846234,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E3",
+      "name": "Modified ResNet-18 (MSDF + CA)",
+      "architecture": "mod_resnet18_rgb",
+      "uses_geo": false,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 12.308089,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 7.808992221806773,
+        "std": 0.9479242965779308,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.1347994468609797,
+        "std": 0.010383341115066691,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E3_s42.pt",
+        "bytes": 24700542,
+        "sha256": "2282253390221f55a471a1944b5906b1a2b9e6003c6d771a71a8d883fd50647e",
+        "format": "fp16",
+        "temperature": 1.1295605459424702
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e3_mod_resnet18_rgb_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e3_mod_resnet18_rgb_s44"
+        }
+      ],
+      "source_runs": [
+        "e3_mod_resnet18_rgb_s42",
+        "e3_mod_resnet18_rgb_s43",
+        "e3_mod_resnet18_rgb_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8498478922207736,
+            "std": 0.001469768498312553,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7746155001808009,
+            "std": 0.004943907967233212,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.04938562326084681,
+            "std": 0.004160218567770613,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.040852701235586854,
+            "std": 0.000796830771202369,
+            "n": 3
+          },
+          "ece_tb": null,
+          "nll_pre": {
+            "mean": 0.5119637846946716,
+            "std": 0.003809272383980904,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.5057632923126221,
+            "std": 0.0030562415383081957,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.23274914092592333,
+            "std": 0.0030200469053584325,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.22809255093251832,
+            "std": 0.0020852890543494444,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7746155001808009,
+            "std": 0.004943907967233212,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7653048544244961,
+            "std": 0.0028351075167534377,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7340036406653062,
+            "std": 0.005573748211230039,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.6866043043236439,
+            "std": 0.0024341769873943166,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.6139981945593956,
+            "std": 0.004983280184031651,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.6069940678563827,
+            "std": 0.0008822105273130699,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E4_balanced",
+      "name": "Aux-Supervised Concatenation",
+      "architecture": "concat_balanced",
+      "uses_geo": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 12.398471,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 9.49790111109097,
+        "std": 1.947278670560979,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.1522261629673134,
+        "std": 0.007532438633851367,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E4_balanced_s42.pt",
+        "bytes": 24893330,
+        "sha256": "458b2f04a22031442ebfb349321c93e5e8bfce649c2ac03391b97bdf39320b24",
+        "format": "fp16",
+        "temperature": 1.143642120696422
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e4_concat_balanced_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e4_concat_balanced_s44"
+        }
+      ],
+      "source_runs": [
+        "e4_concat_balanced_s42",
+        "e4_concat_balanced_s43",
+        "e4_concat_balanced_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8512603215993048,
+            "std": 0.004838210360324265,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7714821740310785,
+            "std": 0.012555509184631315,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.051417215612726275,
+            "std": 0.004038103265444922,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.047595542333842056,
+            "std": 0.006745479341257683,
+            "n": 3
+          },
+          "ece_tb": {
+            "mean": 0.04538393763637557,
+            "std": 0.0034128197586249737,
+            "n": 3
+          },
+          "nll_pre": {
+            "mean": 0.4979613920052846,
+            "std": 0.004192740920651526,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.4906667669614156,
+            "std": 0.003869557263121857,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.2311129393662077,
+            "std": 0.0051387213864574335,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.22556501121308678,
+            "std": 0.004777803557180717,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7714821740310785,
+            "std": 0.012555509184631315,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7552862095678913,
+            "std": 0.009856154067896212,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7215427530115934,
+            "std": 0.00983156152748724,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.6751893038156664,
+            "std": 0.011928842994315705,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.5919708331714153,
+            "std": 0.012423690709206528,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.5743837445454538,
+            "std": 0.013261742185231101,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E5",
+      "name": "UG-DSF",
+      "architecture": "ug_dsf_v2",
+      "uses_geo": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 12.594826,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 9.63956999985385,
+        "std": 0.4813189204260705,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.1398483196523246,
+        "std": 0.03977535104978678,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E5_s42.pt",
+        "bytes": 25281837,
+        "sha256": "13a4ea99eeb7efe438da240fc36e3a5e738a032eab32a5a7bd224d657287f88f",
+        "format": "fp16",
+        "temperature": 1.1728536184061844
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e5_ug_dsf_v2_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e5_ug_dsf_v2_s44"
+        }
+      ],
+      "source_runs": [
+        "e5_ug_dsf_v2_s42",
+        "e5_ug_dsf_v2_s43",
+        "e5_ug_dsf_v2_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8550630160799653,
+            "std": 0.003215699388732897,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7841272281731658,
+            "std": 0.00761494933035218,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.05051935579739462,
+            "std": 0.0030106233268352963,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.04763748631146824,
+            "std": 0.006779302623542107,
+            "n": 3
+          },
+          "ece_tb": {
+            "mean": 0.038590391999062744,
+            "std": 0.008956933643254958,
+            "n": 3
+          },
+          "nll_pre": {
+            "mean": 0.48644697666168213,
+            "std": 0.012326801746478185,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.4800948401292165,
+            "std": 0.00883973184191554,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.22470736831301963,
+            "std": 0.002125350979623234,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.22013946685966765,
+            "std": 0.0023071058599479495,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7841272281731658,
+            "std": 0.00761494933035218,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7664245296238598,
+            "std": 0.0057053947150762134,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7577385855530211,
+            "std": 0.01564017606932025,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.7214732642034617,
+            "std": 0.015981453743164106,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.5994846499562488,
+            "std": 0.027151713517967545,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.6233752655084955,
+            "std": 0.017972605400765503,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {
+          "clean": {
+            "mean": 0.15314259131749472,
+            "std": 0.009269237921632924,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.15461711585521698,
+            "std": 0.012419482888438017,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.1657849500576655,
+            "std": 0.014333533112358042,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.1695094108581543,
+            "std": 0.015651078682341613,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.17316490908463797,
+            "std": 0.021141297287715875,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.16527312497297922,
+            "std": 0.002061057114207084,
+            "n": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "E6_UG-DSF_noise20",
+      "name": "UG-DSF (20% label noise)",
+      "architecture": "ug_dsf_v2",
+      "uses_geo": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 12.594826,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 9.425028888573353,
+        "std": 0.05010512538602296,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 0.6005672948019172,
+        "std": 0.02798463352950148,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E6_UG-DSF_noise20_s42.pt",
+        "bytes": 25290798,
+        "sha256": "3007f61bf58d6c80d1f64189fff71665c93eabcfed394ec82f0836c9c0beaab4",
+        "format": "fp16",
+        "temperature": 0.632066310166335
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e6_ug_dsf_v2_noise20_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e6_ug_dsf_v2_noise20_s44"
+        }
+      ],
+      "source_runs": [
+        "e6_ug_dsf_v2_noise20_s42",
+        "e6_ug_dsf_v2_noise20_s43",
+        "e6_ug_dsf_v2_noise20_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8244241634072141,
+            "std": 0.0048051595800730155,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.7356540373609727,
+            "std": 0.010340821983334946,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.19116283706132353,
+            "std": 0.02088443684958881,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.02674486688534522,
+            "std": 0.007439793626947135,
+            "n": 3
+          },
+          "ece_tb": {
+            "mean": 0.02660000953244861,
+            "std": 0.0012433474319105636,
+            "n": 3
+          },
+          "nll_pre": {
+            "mean": 0.697732170422872,
+            "std": 0.02399462984098986,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.5568685730298361,
+            "std": 0.008244356836069935,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.30855635461477515,
+            "std": 0.011515424407322282,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.2620276206106202,
+            "std": 0.0007794462214508293,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7356540373609727,
+            "std": 0.010340821983334946,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.7100214464187444,
+            "std": 0.015583532239526453,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.7040308049446201,
+            "std": 0.007322558543235641,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.6681121053323604,
+            "std": 0.0058578058258033005,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.5382017001065709,
+            "std": 0.02646153497825123,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.5509585393065511,
+            "std": 0.012220883179558216,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {
+          "clean": {
+            "mean": 0.35748417178789776,
+            "std": 0.009967859575220289,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.36096953352292377,
+            "std": 0.009353274942234445,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.3623844583829244,
+            "std": 0.008980324611604229,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.35562501351038617,
+            "std": 0.009447089805305064,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.27693121631940204,
+            "std": 0.006700492928457489,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.273602435986201,
+            "std": 0.007355477603028752,
+            "n": 3
+          }
+        }
+      }
+    },
+    {
+      "id": "E6_ResNet18_noise20",
+      "name": "ResNet-18 (20% label noise)",
+      "architecture": "resnet18_rgb",
+      "uses_geo": false,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 11.180103,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 3.866023333365673,
+        "std": 0.23709677367803586,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 0.616410975959415,
+        "std": 0.02225939605226461,
+        "n": 3
+      },
+      "bundle": {
+        "path": "weights/E6_ResNet18_noise20_s42.pt",
+        "bytes": 22421214,
+        "sha256": "be3a92f296f7912f7f460f380daed0e5b247cb45a8769c7751ab1e0226a510e4",
+        "format": "fp16",
+        "temperature": 0.6341645083809041
+      },
+      "release_assets": [
+        {
+          "seed": 43,
+          "run_dir": "e6_resnet18_noise20_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e6_resnet18_noise20_s44"
+        }
+      ],
+      "source_runs": [
+        "e6_resnet18_noise20_s42",
+        "e6_resnet18_noise20_s43",
+        "e6_resnet18_noise20_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.7620599739243806,
+            "std": 0.020542309330624172,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.6717125109619627,
+            "std": 0.018273133931680254,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.1759829521859174,
+            "std": 0.008136862174664843,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.025098326726485112,
+            "std": 0.006758790365114302,
+            "n": 3
+          },
+          "ece_tb": {
+            "mean": 0.02249420373575088,
+            "std": 0.008353316329583096,
+            "n": 2
+          },
+          "nll_pre": {
+            "mean": 0.8234947522481283,
+            "std": 0.0395618430537797,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.7114434043566386,
+            "std": 0.050744734139534876,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.3840881353323129,
+            "std": 0.025130921632277314,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.33980192108347235,
+            "std": 0.027481889901070543,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.6717125109619627,
+            "std": 0.018273133931680254,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.6487056054993525,
+            "std": 0.007282850894914724,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.6066872031952589,
+            "std": 0.005930590950901359,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.5434403735355738,
+            "std": 0.0036913040404329797,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.49425415447135507,
+            "std": 0.01724946830824552,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.528175820637612,
+            "std": 0.009582274806328055,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E1b",
+      "name": "MobileNetV3-Large",
+      "architecture": "mobilenetv3_rgb",
+      "uses_geo": false,
+      "seeds": [
+        42
+      ],
+      "n_seeds": 1,
+      "params_m": {
+        "mean": 2.978679,
+        "std": null,
+        "n": 1
+      },
+      "latency_ms_per_img": {
+        "mean": 9.801586666647685,
+        "std": null,
+        "n": 1
+      },
+      "temperature": {
+        "mean": 1.0768498488910625,
+        "std": null,
+        "n": 1
+      },
+      "bundle": null,
+      "release_assets": [
+        {
+          "seed": 42,
+          "run_dir": "e1_mobilenetv3_rgb_s42"
+        }
+      ],
+      "source_runs": [
+        "e1_mobilenetv3_rgb_s42"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.8197522816166884,
+            "std": null,
+            "n": 1
+          },
+          "macro_f1": {
+            "mean": 0.7409602182511861,
+            "std": null,
+            "n": 1
+          },
+          "ece_pre": {
+            "mean": 0.018765904091910583,
+            "std": null,
+            "n": 1
+          },
+          "ece_ts": {
+            "mean": 0.01631425958335632,
+            "std": null,
+            "n": 1
+          },
+          "ece_tb": null,
+          "nll_pre": {
+            "mean": 0.5307129621505737,
+            "std": null,
+            "n": 1
+          },
+          "nll_ts": {
+            "mean": 0.5317280888557434,
+            "std": null,
+            "n": 1
+          },
+          "brier_pre": {
+            "mean": 0.25640203697241293,
+            "std": null,
+            "n": 1
+          },
+          "brier_ts": {
+            "mean": 0.25605594004196014,
+            "std": null,
+            "n": 1
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": null,
+            "n": 1
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.7409602182511861,
+            "std": null,
+            "n": 1
+          },
+          "gamma0.4": {
+            "mean": 0.7198151642476068,
+            "std": null,
+            "n": 1
+          },
+          "gamma2.5": {
+            "mean": 0.6899832771418406,
+            "std": null,
+            "n": 1
+          },
+          "gamma3.5": {
+            "mean": 0.6350475155840732,
+            "std": null,
+            "n": 1
+          },
+          "occl_eyes": {
+            "mean": 0.5715004795680174,
+            "std": null,
+            "n": 1
+          },
+          "occl_mouth": {
+            "mean": 0.525279461650952,
+            "std": null,
+            "n": 1
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E2",
+      "name": "GeoMLP (MediaPipe only)",
+      "architecture": "mp_mlp",
+      "uses_geo": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 0.085767,
+        "std": 0.0,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 0.8281622224482513,
+        "std": 0.14608553046417477,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 1.0126846845061956,
+        "std": 0.044204210560243457,
+        "n": 3
+      },
+      "bundle": null,
+      "release_assets": [
+        {
+          "seed": 42,
+          "run_dir": "e2_mp_mlp_s42"
+        },
+        {
+          "seed": 43,
+          "run_dir": "e2_mp_mlp_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e2_mp_mlp_s44"
+        }
+      ],
+      "source_runs": [
+        "e2_mp_mlp_s42",
+        "e2_mp_mlp_s43",
+        "e2_mp_mlp_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.663515862668405,
+            "std": 0.0024025797900365394,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.5647167172038153,
+            "std": 0.004092953990597069,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.02465303601136108,
+            "std": 0.00198342944091816,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.02417448273933177,
+            "std": 0.0031214685896674946,
+            "n": 3
+          },
+          "ece_tb": null,
+          "nll_pre": {
+            "mean": 0.9188925822575887,
+            "std": 0.002647360606904554,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.9188400308291117,
+            "std": 0.0048040993219523815,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.44770495937826654,
+            "std": 0.0015651465564814045,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.44761358880263696,
+            "std": 0.0019162424220589254,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.5647167172038153,
+            "std": 0.004092953990597069,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.5595787605990125,
+            "std": 0.008979726856626583,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.5285711020275047,
+            "std": 0.008620351323202444,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.47603828807639426,
+            "std": 0.0036618718046962265,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.3146271693591501,
+            "std": 0.008455685462800764,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.2976186374289263,
+            "std": 0.00541834511379457,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    },
+    {
+      "id": "E4",
+      "name": "Naive Concatenation Fusion",
+      "architecture": "concat_fusion",
+      "uses_geo": true,
+      "seeds": [
+        42,
+        43,
+        44
+      ],
+      "n_seeds": 3,
+      "params_m": {
+        "mean": 12.393848999999998,
+        "std": 2.175583928816829e-15,
+        "n": 3
+      },
+      "latency_ms_per_img": {
+        "mean": 9.385511111375106,
+        "std": 1.22985324587827,
+        "n": 3
+      },
+      "temperature": {
+        "mean": 0.9275427124994104,
+        "std": 0.009256517069510238,
+        "n": 3
+      },
+      "bundle": null,
+      "release_assets": [
+        {
+          "seed": 42,
+          "run_dir": "e4_concat_fusion_s42"
+        },
+        {
+          "seed": 43,
+          "run_dir": "e4_concat_fusion_s43"
+        },
+        {
+          "seed": 44,
+          "run_dir": "e4_concat_fusion_s44"
+        }
+      ],
+      "source_runs": [
+        "e4_concat_fusion_s42",
+        "e4_concat_fusion_s43",
+        "e4_concat_fusion_s44"
+      ],
+      "metrics": {
+        "clean": {
+          "acc": {
+            "mean": 0.6589526292916124,
+            "std": 0.007959562323942754,
+            "n": 3
+          },
+          "macro_f1": {
+            "mean": 0.5548684519914857,
+            "std": 0.013729103897923476,
+            "n": 3
+          },
+          "ece_pre": {
+            "mean": 0.03820106794961325,
+            "std": 0.004333906557417583,
+            "n": 3
+          },
+          "ece_ts": {
+            "mean": 0.02607404354673165,
+            "std": 0.002750347387393262,
+            "n": 3
+          },
+          "ece_tb": null,
+          "nll_pre": {
+            "mean": 0.9254932403564453,
+            "std": 0.0076067290218029965,
+            "n": 3
+          },
+          "nll_ts": {
+            "mean": 0.9187329212824503,
+            "std": 0.006265356261150213,
+            "n": 3
+          },
+          "brier_pre": {
+            "mean": 0.451552574415843,
+            "std": 0.004548829244451011,
+            "n": 3
+          },
+          "brier_ts": {
+            "mean": 0.45008375509793935,
+            "std": 0.004130439277939804,
+            "n": 3
+          },
+          "mp_fail_rate": {
+            "mean": 0.07040417194366455,
+            "std": 0.0,
+            "n": 3
+          }
+        },
+        "stress_macro_f1": {
+          "clean": {
+            "mean": 0.5548684519914857,
+            "std": 0.013729103897923476,
+            "n": 3
+          },
+          "gamma0.4": {
+            "mean": 0.5611079863855292,
+            "std": 0.0026260276351123364,
+            "n": 3
+          },
+          "gamma2.5": {
+            "mean": 0.5179303582749651,
+            "std": 0.009766032740969982,
+            "n": 3
+          },
+          "gamma3.5": {
+            "mean": 0.4746344001822365,
+            "std": 0.007548529333603177,
+            "n": 3
+          },
+          "occl_eyes": {
+            "mean": 0.32856056820583524,
+            "std": 0.0077954684715680345,
+            "n": 3
+          },
+          "occl_mouth": {
+            "mean": 0.2888210074258331,
+            "std": 0.003511713159264022,
+            "n": 3
+          }
+        },
+        "mean_w_geo": {}
+      }
+    }
+  ],
+  "legacy_runs": [
+    {
+      "run_dir": "e1_convnext_tiny_rgb_s42",
+      "reason": "incomplete run (no DONE/eval.json)",
+      "public_id": "LEGACY_convnext"
+    },
+    {
+      "run_dir": "e5_ug_dsf_s42",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e5_v1"
+    },
+    {
+      "run_dir": "e5_ug_dsf_s43",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e5_v1"
+    },
+    {
+      "run_dir": "e5_ug_dsf_s44",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e5_v1"
+    },
+    {
+      "run_dir": "e6_resnet18_noise10_s42",
+      "reason": "1-seed 10% label-noise run, omitted from 3-seed tables",
+      "public_id": "LEGACY_e6_noise10"
+    },
+    {
+      "run_dir": "e6_ug_dsf_noise10_s42",
+      "reason": "1-seed 10% label-noise run, omitted from 3-seed tables",
+      "public_id": "LEGACY_e6_v1_noise10"
+    },
+    {
+      "run_dir": "e6_ug_dsf_noise20_s42",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e6_v1_noise20"
+    },
+    {
+      "run_dir": "e6_ug_dsf_noise20_s43",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e6_v1_noise20"
+    },
+    {
+      "run_dir": "e6_ug_dsf_noise20_s44",
+      "reason": "v1 architecture, replaced by promoted UG-DSF",
+      "public_id": "LEGACY_e6_v1_noise20"
+    },
+    {
+      "run_dir": "smoke_ug_dsf_s42",
+      "reason": "smoke test run (excluded from all tables)",
+      "public_id": "LEGACY_smoke"
+    }
+  ]
+}

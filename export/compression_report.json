@@ -1,0 +1,392 @@
+{
+  "models": {
+    "E1": {
+      "public_id": "E1",
+      "public_name": "ResNet-18 baseline",
+      "run_dir": "e1_resnet18_rgb_s42",
+      "fp32": {
+        "acc": 0.8617992177314211,
+        "macro_f1": 0.787100653503358,
+        "ece_pre": 0.018052654595853788,
+        "ece_ts": 0.021458350733952216,
+        "state_bytes": 44758972
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.8640808344198174,
+          "macro_f1": 0.7912882678298743,
+          "agreement": 0.9898956975228161,
+          "ece_pre": 0.021882877258931187,
+          "ece_ts": 0.02328617956290188,
+          "ece_drift_pre": 0.0038302226630773997,
+          "ece_drift_ts": 0.0018278288289496625,
+          "ece_drift_max": 0.0038302226630773997,
+          "max_abs_logit_diff": 0.4348394572734833,
+          "mean_abs_prob_diff": 0.038852546364068985,
+          "nll_ts": 0.44486039876937866,
+          "brier_ts": 0.20755307538823997,
+          "state_bytes": 11266712,
+          "eval_sec": 9.5,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8614732724902217,
+          "macro_f1": 0.7869506132923217,
+          "agreement": 0.9996740547588006,
+          "ece_pre": 0.018300855340438557,
+          "ece_ts": 0.02200133043597543,
+          "ece_drift_pre": 0.00024820074458476934,
+          "ece_drift_ts": 0.0005429797020232129,
+          "ece_drift_max": 0.0005429797020232129,
+          "max_abs_logit_diff": 0.0122452974319458,
+          "mean_abs_prob_diff": 0.0016167758731171489,
+          "nll_ts": 0.4438796043395996,
+          "brier_ts": 0.20737855011815604,
+          "state_bytes": 22379566,
+          "eval_sec": 8.4,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E1_s42.pt",
+        "bytes": 22413632,
+        "format": "fp16"
+      }
+    },
+    "E1_darkaug": {
+      "public_id": "E1_darkaug",
+      "public_name": "ResNet-18 + Dark Augmentation",
+      "run_dir": "e1_resnet18_darkaug_s42",
+      "fp32": {
+        "acc": 0.8686440677966102,
+        "macro_f1": 0.8071779787599921,
+        "ece_pre": 0.014319830662734796,
+        "ece_ts": 0.02151032286602637,
+        "state_bytes": 44758972
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.8692959582790091,
+          "macro_f1": 0.8067882114331708,
+          "agreement": 0.9931551499348109,
+          "ece_pre": 0.018690580553150517,
+          "ece_ts": 0.02056623378469858,
+          "ece_drift_pre": 0.0043707498904157205,
+          "ece_drift_ts": 0.0009440890813277904,
+          "ece_drift_max": 0.0043707498904157205,
+          "max_abs_logit_diff": 0.2931402921676636,
+          "mean_abs_prob_diff": 0.03636142238974571,
+          "nll_ts": 0.440777987241745,
+          "brier_ts": 0.2021230289154041,
+          "state_bytes": 11266712,
+          "eval_sec": 8.4,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8686440677966102,
+          "macro_f1": 0.8071779787599921,
+          "agreement": 1.0,
+          "ece_pre": 0.013311853872750563,
+          "ece_ts": 0.01991777893306376,
+          "ece_drift_pre": 0.0010079767899842332,
+          "ece_drift_ts": 0.0015925439329626118,
+          "ece_drift_max": 0.0015925439329626118,
+          "max_abs_logit_diff": 0.014893658459186554,
+          "mean_abs_prob_diff": 0.0018422224093228579,
+          "nll_ts": 0.4401196837425232,
+          "brier_ts": 0.20219996942349233,
+          "state_bytes": 22379566,
+          "eval_sec": 8.4,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E1_darkaug_s42.pt",
+        "bytes": 22420080,
+        "format": "fp16"
+      }
+    },
+    "E3": {
+      "public_id": "E3",
+      "public_name": "Modified ResNet-18 (MSDF + CA)",
+      "run_dir": "e3_mod_resnet18_rgb_s42",
+      "fp32": {
+        "acc": 0.8484354628422425,
+        "macro_f1": 0.7799219002460528,
+        "ece_pre": 0.04866008364353841,
+        "ece_ts": 0.04077781376464118,
+        "state_bytes": 49283492
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.8497392438070405,
+          "macro_f1": 0.7844715218013515,
+          "agreement": 0.9892438070404173,
+          "ece_pre": 0.048098831698589875,
+          "ece_ts": 0.04074418931383508,
+          "ece_drift_pre": 0.0005612519449485348,
+          "ece_drift_ts": 3.362445080609677e-05,
+          "ece_drift_max": 0.0005612519449485348,
+          "max_abs_logit_diff": 0.6542969942092896,
+          "mean_abs_prob_diff": 0.02553633041679859,
+          "nll_ts": 0.5014920830726624,
+          "brier_ts": 0.22703002430607475,
+          "state_bytes": 12436960,
+          "eval_sec": 8.7,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8484354628422425,
+          "macro_f1": 0.7800249005477625,
+          "agreement": 0.9996740547588006,
+          "ece_pre": 0.048468156629078114,
+          "ece_ts": 0.040550050953454146,
+          "ece_drift_pre": 0.00019192701446029553,
+          "ece_drift_ts": 0.00022776281118703362,
+          "ece_drift_max": 0.00022776281118703362,
+          "max_abs_logit_diff": 0.028788089752197266,
+          "mean_abs_prob_diff": 0.0010001492919400334,
+          "nll_ts": 0.5024913549423218,
+          "brier_ts": 0.22763718995297583,
+          "state_bytes": 24641874,
+          "eval_sec": 6.8,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E3_s42.pt",
+        "bytes": 24700542,
+        "format": "fp16"
+      }
+    },
+    "E4_balanced": {
+      "public_id": "E4_balanced",
+      "public_name": "Aux-Supervised Concatenation",
+      "run_dir": "e4_concat_balanced_s42",
+      "fp32": {
+        "acc": 0.8471316818774446,
+        "macro_f1": 0.7577502301834349,
+        "ece_pre": 0.05246565306396499,
+        "ece_ts": 0.053650963522076156,
+        "state_bytes": 49645020
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.848761408083442,
+          "macro_f1": 0.7615242189352898,
+          "agreement": 0.9882659713168188,
+          "ece_pre": 0.05509030459523981,
+          "ece_ts": 0.05241832059396447,
+          "ece_drift_pre": 0.0026246515312748214,
+          "ece_drift_ts": 0.0012326429281116838,
+          "ece_drift_max": 0.0026246515312748214,
+          "max_abs_logit_diff": 0.8354456424713135,
+          "mean_abs_prob_diff": 0.028366541489958763,
+          "nll_ts": 0.49533984065055847,
+          "brier_ts": 0.23081736560314534,
+          "state_bytes": 12537168,
+          "eval_sec": 6.6,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8471316818774446,
+          "macro_f1": 0.7577502301834349,
+          "agreement": 1.0,
+          "ece_pre": 0.052480749193350704,
+          "ece_ts": 0.05365556385246685,
+          "ece_drift_pre": 1.5096129385716583e-05,
+          "ece_drift_ts": 4.600330390694407e-06,
+          "ece_drift_max": 1.5096129385716583e-05,
+          "max_abs_logit_diff": 0.019008398056030273,
+          "mean_abs_prob_diff": 0.00098975480068475,
+          "nll_ts": 0.49477601051330566,
+          "brier_ts": 0.23038985751717322,
+          "state_bytes": 24822638,
+          "eval_sec": 6.6,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E4_balanced_s42.pt",
+        "bytes": 24893330,
+        "format": "fp16"
+      }
+    },
+    "E5": {
+      "public_id": "E5",
+      "public_name": "UG-DSF",
+      "run_dir": "e5_ug_dsf_v2_s42",
+      "fp32": {
+        "acc": 0.8572359843546284,
+        "macro_f1": 0.7883825237617091,
+        "ece_pre": 0.053901394010755825,
+        "ece_ts": 0.04446069072480305,
+        "state_bytes": 50430440
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.8569100391134289,
+          "macro_f1": 0.788203428744512,
+          "agreement": 0.9908735332464146,
+          "ece_pre": 0.05450388795005296,
+          "ece_ts": 0.03855685206831977,
+          "ece_drift_pre": 0.0006024939392971357,
+          "ece_drift_ts": 0.005903838656483279,
+          "ece_drift_max": 0.005903838656483279,
+          "max_abs_logit_diff": 0.6072748899459839,
+          "mean_abs_prob_diff": 0.025659970939159393,
+          "nll_ts": 0.49051252007484436,
+          "brier_ts": 0.22140645557156483,
+          "state_bytes": 12740188,
+          "eval_sec": 6.7,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8569100391134289,
+          "macro_f1": 0.7882911272120667,
+          "agreement": 0.999348109517601,
+          "ece_pre": 0.054203083862537194,
+          "ece_ts": 0.04371246138910579,
+          "ece_drift_pre": 0.0003016898517813685,
+          "ece_drift_ts": 0.0007482293356972577,
+          "ece_drift_max": 0.0007482293356972577,
+          "max_abs_logit_diff": 0.027272939682006836,
+          "mean_abs_prob_diff": 0.0010961128864437342,
+          "nll_ts": 0.4891785979270935,
+          "brier_ts": 0.22049932376926867,
+          "state_bytes": 25215348,
+          "eval_sec": 6.8,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E5_s42.pt",
+        "bytes": 25281837,
+        "format": "fp16"
+      }
+    },
+    "E6_UG-DSF_noise20": {
+      "public_id": "E6_UG-DSF_noise20",
+      "public_name": "UG-DSF (20% label noise)",
+      "run_dir": "e6_ug_dsf_v2_noise20_s42",
+      "fp32": {
+        "acc": 0.8298565840938722,
+        "macro_f1": 0.7468360235563785,
+        "ece_pre": 0.168375016045617,
+        "ece_ts": 0.03406881392390663,
+        "state_bytes": 50430440
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.8279009126466753,
+          "macro_f1": 0.7432009753769808,
+          "agreement": 0.9934810951760105,
+          "ece_pre": 0.16708366680195777,
+          "ece_ts": 0.032112969831117916,
+          "ece_drift_pre": 0.0012913492436592289,
+          "ece_drift_ts": 0.0019558440927887125,
+          "ece_drift_max": 0.0019558440927887125,
+          "max_abs_logit_diff": 0.25585687160491943,
+          "mean_abs_prob_diff": 0.017760412767529488,
+          "nll_ts": 0.5656499266624451,
+          "brier_ts": 0.26231312677856483,
+          "state_bytes": 12740188,
+          "eval_sec": 6.7,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.8295306388526728,
+          "macro_f1": 0.7460330052651677,
+          "agreement": 0.9996740547588006,
+          "ece_pre": 0.1680307971335452,
+          "ece_ts": 0.0340109605832703,
+          "ece_drift_pre": 0.00034421891207178645,
+          "ece_drift_ts": 5.785334063632824e-05,
+          "ece_drift_max": 0.00034421891207178645,
+          "max_abs_logit_diff": 0.007574796676635742,
+          "mean_abs_prob_diff": 0.0006287653231993318,
+          "nll_ts": 0.564306378364563,
+          "brier_ts": 0.2614485254427969,
+          "state_bytes": 25215348,
+          "eval_sec": 6.8,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E6_UG-DSF_noise20_s42.pt",
+        "bytes": 25290798,
+        "format": "fp16"
+      }
+    },
+    "E6_ResNet18_noise20": {
+      "public_id": "E6_ResNet18_noise20",
+      "public_name": "ResNet-18 (20% label noise)",
+      "run_dir": "e6_resnet18_noise20_s42",
+      "fp32": {
+        "acc": 0.741851368970013,
+        "macro_f1": 0.6537255638676613,
+        "ece_pre": 0.16933050862424842,
+        "ece_ts": 0.031557234987674834,
+        "state_bytes": 44758972
+      },
+      "formats": {
+        "int8": {
+          "acc": 0.741199478487614,
+          "macro_f1": 0.6549276227993922,
+          "agreement": 0.9869621903520208,
+          "ece_pre": 0.17010504843708438,
+          "ece_ts": 0.03146248499254514,
+          "ece_drift_pre": 0.000774539812835956,
+          "ece_drift_ts": 9.474999512969207e-05,
+          "ece_drift_max": 0.000774539812835956,
+          "max_abs_logit_diff": 0.23005372285842896,
+          "mean_abs_prob_diff": 0.029147757217288017,
+          "nll_ts": 0.7726036906242371,
+          "brier_ts": 0.37238945166856274,
+          "state_bytes": 11266712,
+          "eval_sec": 8.4,
+          "passes_gate": false
+        },
+        "fp16": {
+          "acc": 0.741851368970013,
+          "macro_f1": 0.6537255638676613,
+          "agreement": 1.0,
+          "ece_pre": 0.16941781139979925,
+          "ece_ts": 0.03002395950053787,
+          "ece_drift_pre": 8.730277555082933e-05,
+          "ece_drift_ts": 0.0015332754871369633,
+          "ece_drift_max": 0.0015332754871369633,
+          "max_abs_logit_diff": 0.014987766742706299,
+          "mean_abs_prob_diff": 0.0012608002871274948,
+          "nll_ts": 0.7683435082435608,
+          "brier_ts": 0.3705291967803981,
+          "state_bytes": 22379566,
+          "eval_sec": 8.6,
+          "passes_gate": true
+        }
+      },
+      "chosen_format": "fp16",
+      "bundle": {
+        "path": "weights/E6_ResNet18_noise20_s42.pt",
+        "bytes": 22421214,
+        "format": "fp16"
+      }
+    }
+  },
+  "gate": {
+    "min_argmax_agreement": 0.998,
+    "max_ece_drift": 0.002,
+    "test_images": 3068,
+    "conditions": [
+      "clean"
+    ]
+  },
+  "generated_at_wib": "2026-12-14T16:34:26+07:00",
+  "bundle_bytes_total": 167421433
+}

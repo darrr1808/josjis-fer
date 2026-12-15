@@ -1,0 +1,7 @@
+inherit: base.yaml
+exp_name: e1_convnext_tiny_rgb
+model:
+  name: resnet18_rgb
+  backbone: convnext_tiny
+data:
+  batch_size: 32

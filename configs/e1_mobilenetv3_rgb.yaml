@@ -1,0 +1,5 @@
+inherit: base.yaml
+exp_name: e1_mobilenetv3_rgb
+model:
+  name: resnet18_rgb
+  backbone: mobilenet_v3_large

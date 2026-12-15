@@ -1,0 +1,4 @@
+inherit: base.yaml
+exp_name: e4_concat_balanced
+model:
+  name: concat_balanced

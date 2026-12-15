@@ -1,0 +1,83 @@
+{
+ "exp_name": "e4_concat_fusion",
+ "seed": 44,
+ "paths": {
+  "dataset_root": "C:\\Users\\darre\\Documents\\josjis\\dataset",
+  "image_root_subdir": "DATASET",
+  "train_csv": "train_labels.csv",
+  "test_csv": "test_labels.csv",
+  "features": "cache/rafdb_mediapipe.parquet",
+  "stress_features_dir": "cache/stress",
+  "runs_dir": "runs",
+  "runtime_dir": "runtime",
+  "assets_dir": "assets"
+ },
+ "data": {
+  "label_offset": 1,
+  "class_names": [
+   "Surprise",
+   "Fear",
+   "Disgust",
+   "Happiness",
+   "Sadness",
+   "Anger",
+   "Neutral"
+  ],
+  "val_fraction": 0.1,
+  "split_seed": 42,
+  "image_size": 224,
+  "batch_size": 32,
+  "num_workers": 4,
+  "label_noise": 0.0,
+  "subset_from_cache": false,
+  "augment": {
+   "hflip_p": 0.5,
+   "affine_degrees": 10,
+   "color_jitter": [
+    0.3,
+    0.3,
+    0.3,
+    0.05
+   ],
+   "gamma_range": [
+    0.7,
+    1.5
+   ],
+   "gamma_p": 0.3,
+   "erasing_p": 0.25
+  },
+  "modality_dropout": {
+   "enabled": false,
+   "geo_drop_p": 0.15,
+   "rgb_degrade_p": 0.15
+  }
+ },
+ "model": {
+  "name": "concat_fusion",
+  "backbone": "resnet18",
+  "pretrained": true,
+  "geo_dim": 66,
+  "hidden": 256,
+  "dropout": 0.2,
+  "num_classes": 7,
+  "logvar_clamp": 3.0
+ },
+ "loss": {
+  "label_smoothing": 0.05,
+  "class_weights": "inv_sqrt",
+  "aux_weight": 0.3
+ },
+ "train": {
+  "epochs": 30,
+  "lr": 0.0003,
+  "backbone_lr_mult": 0.33,
+  "weight_decay": 0.05,
+  "warmup_epochs": 1,
+  "grad_clip": 5.0,
+  "max_train_batches": 0,
+  "max_val_batches": 0,
+  "checkpoint_every_batches": 0
+ },
+ "device": "auto",
+ "dml_device_name": "6700S"
+}

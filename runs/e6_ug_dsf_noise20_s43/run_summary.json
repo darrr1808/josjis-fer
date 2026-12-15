@@ -1,0 +1,20 @@
+{
+ "run_name": "e6_ug_dsf_noise20_s43",
+ "model": "ug_dsf",
+ "seed": 43,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 12.396681,
+ "total_train_sec": 2376.2083642001962,
+ "total_samples_seen": 331290,
+ "mean_sps": 139.4195917290731,
+ "p50_sps": 148.7695,
+ "p95_step_ms": 225.22,
+ "pct_steps_microchunked": 0.28901734104046245,
+ "best_epoch_f1": 7,
+ "best_val_f1": 0.7128266238858185,
+ "best_val_loss": 0.733410656452179
+}

@@ -1,0 +1,4 @@
+inherit: e1_resnet18_rgb.yaml
+exp_name: e6_resnet18_noise10
+data:
+  label_noise: 0.10

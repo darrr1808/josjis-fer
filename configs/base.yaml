@@ -1,0 +1,67 @@
+# Base config. Every experiment YAML inherits this via `inherit: base.yaml`.
+# Override any key from the CLI:  --set train.epochs=1 --set data.batch_size=16
+
+exp_name: base
+seed: 42
+
+paths:
+  dataset_root: C:\Users\darre\Documents\josjis\dataset
+  image_root_subdir: DATASET          # images live at <root>/DATASET/<train|test>/<label>/<image>
+  train_csv: train_labels.csv          # columns: image,label  (label is 1-indexed, 1..7)
+  test_csv: test_labels.csv
+  features: cache/rafdb_mediapipe.parquet
+  stress_features_dir: cache/stress    # cache/stress/rafdb_mediapipe_<condition>.parquet
+  runs_dir: runs
+  runtime_dir: runtime
+  assets_dir: assets
+
+data:
+  label_offset: 1          # verified: CSV labels are 1..7 -> internal 0..6
+  class_names: [Surprise, Fear, Disgust, Happiness, Sadness, Anger, Neutral]
+  val_fraction: 0.10
+  split_seed: 42           # fixed for ALL experiments so every run sees the same split
+  image_size: 224
+  batch_size: 32
+  num_workers: 4           # auto-falls back to 0 if Windows spawn fails
+  label_noise: 0.0         # symmetric training-label noise (E6: 0.1 / 0.2); val/test stay clean
+  subset_from_cache: false # smoke-test only: keep only train rows present in the features file
+  augment:
+    hflip_p: 0.5
+    affine_degrees: 10
+    color_jitter: [0.3, 0.3, 0.3, 0.05]   # brightness, contrast, saturation, hue
+    gamma_range: [0.7, 1.5]
+    gamma_p: 0.3
+    erasing_p: 0.25
+  modality_dropout:
+    enabled: false         # only UG-DSF turns this on
+    geo_drop_p: 0.15       # force m=0 (zero geometry)
+    rgb_degrade_p: 0.15    # heavy darkening + blur on RGB, geometry intact
+
+model:
+  name: resnet18_rgb       # resnet18_rgb | mp_mlp | mod_resnet18_rgb | concat_fusion | ug_dsf
+  backbone: resnet18       # resnet18_rgb only: resnet18 | mobilenet_v3_large | convnext_tiny
+  pretrained: true
+  geo_dim: 66              # 52 blendshapes + 14 geometric ratios
+  hidden: 256
+  dropout: 0.2
+  num_classes: 7
+  logvar_clamp: 3.0
+
+loss:
+  label_smoothing: 0.05
+  class_weights: inv_sqrt  # inv_sqrt | none
+  aux_weight: 0.3          # UG-DSF auxiliary heteroscedastic terms
+
+train:
+  epochs: 30
+  lr: 3.0e-4
+  backbone_lr_mult: 0.33   # pretrained CNN layers use lr * this
+  weight_decay: 0.05
+  warmup_epochs: 1
+  grad_clip: 5.0
+  max_train_batches: 0     # 0 = full epoch (smoke tests set >0)
+  max_val_batches: 0
+  checkpoint_every_batches: 0  # 0 = only on pause/stop/epoch end
+
+device: auto               # auto | dml | cuda | cpu
+dml_device_name: "6700S"   # pick the DirectML adapter whose name contains this (never the iGPU)

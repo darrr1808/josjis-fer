@@ -1,0 +1,20 @@
+{
+ "run_name": "e5_ug_dsf_v2_s42",
+ "model": "ug_dsf_v2",
+ "seed": 42,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 12.594826,
+ "total_train_sec": 2844.454720000078,
+ "total_samples_seen": 331290,
+ "mean_sps": 116.46871988174624,
+ "p50_sps": 129.18349999999998,
+ "p95_step_ms": 323.721,
+ "pct_steps_microchunked": 0.8863198458574181,
+ "best_epoch_f1": 29,
+ "best_val_f1": 0.8016919593725519,
+ "best_val_loss": 0.4760996699333191
+}

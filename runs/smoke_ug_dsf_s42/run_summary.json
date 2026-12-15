@@ -1,0 +1,20 @@
+{
+ "run_name": "smoke_ug_dsf_s42",
+ "model": "ug_dsf",
+ "seed": 42,
+ "device": "dml:AMD Radeon RX 6700S",
+ "python_ver": "3.10.20",
+ "torch_ver": "2.4.1+cpu",
+ "dml_ver": "0.2.5.dev240914",
+ "mediapipe_ver": "1.2.3",
+ "params_m": 12.396681,
+ "total_train_sec": 1.0974045000002661,
+ "total_samples_seen": 64,
+ "mean_sps": 58.31942551719487,
+ "p50_sps": 137.924,
+ "p95_step_ms": 992.6119999999999,
+ "pct_steps_microchunked": 0.0,
+ "best_epoch_f1": 1,
+ "best_val_f1": 0.08163265306122448,
+ "best_val_loss": 1.7970625162124634
+}
