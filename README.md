@@ -1,36 +1,111 @@
-# UG-DSF — Uncertainty-Gated Dual-Stream Fusion for Facial Expression Recognition
+# UG-DSF — Uncertainty-Gated Dual-Stream Fusion for Facial Expression Recognition (RAF-DB)
 
-7-class facial expression recognition on RAF-DB (single-label subset) with a dual-stream model:
-a multi-scale ResNet-18 RGB branch plus a 66-d MediaPipe geometric branch, merged by a
-per-sample uncertainty gate.
+7-class facial expression recognition on RAF-DB with two streams: a multi-scale modified
+ResNet-18 on the RGB image and a small MLP on 66 MediaPipe geometric features
+(52 blendshape scores + 14 landmark ratios). A per-sample uncertainty gate decides how much
+to trust each stream, and an auxiliary loss supervises both streams during training.
 
-This repository also contains the **test server** (Streamlit) used to try the checkpoints
-on single images, stress conditions, and the full test split.
+This repo contains the full training/eval code, **7 self-contained seed-42 model bundles
+(fp16, 167 MB)**, the model list with 3-seed metrics, and a **Streamlit test server** to try
+the checkpoints on single images, stress conditions, and the 3,068-image test split.
 
-## Quick start
+![Streamlit test server — Predict tab](docs/screenshot_app.png)
+
+## Results (3-seed mean ± std, clean RAF-DB test, 3,068 images)
+
+| ID | Model | Params (M) | Acc (%) | Macro-F1 (%) | ECE pre (%) | ECE after TS (%) |
+|---|---|---:|---:|---:|---:|---:|
+| E1 | ResNet-18 baseline | 11.18 | 86.00 ± 0.24 | 78.67 ± 0.08 | 1.72 ± 0.15 | 1.82 ± 0.30 |
+| E1_darkaug | ResNet-18 + dark augmentation | 11.18 | 85.97 ± 0.77 | 79.19 ± 1.32 | 1.86 ± 0.46 | 2.07 ± 0.32 |
+| E3 | Modified ResNet-18 (MSDF + coordinate attention) | 12.31 | 84.98 ± 0.15 | 77.46 ± 0.49 | 4.94 ± 0.42 | 4.09 ± 0.08 |
+| E4_balanced | Aux-supervised concatenation | 12.40 | 85.13 ± 0.48 | 77.15 ± 1.26 | 5.14 ± 0.40 | 4.76 ± 0.67 |
+| **E5** | **UG-DSF (proposed)** | 12.59 | **85.51 ± 0.32** | **78.41 ± 0.76** | 5.05 ± 0.30 | 4.76 ± 0.68 |
+| E6_UG-DSF_noise20 | UG-DSF, 20% label noise | 12.59 | 82.44 ± 0.48 | 73.57 ± 1.03 | 19.12 ± 2.09 | 2.67 ± 0.74 |
+| E6_ResNet18_noise20 | ResNet-18, 20% label noise | 11.18 | 76.21 ± 2.05 | 67.17 ± 1.83 | 17.60 ± 0.81 | 2.51 ± 0.68 |
+| E1b | MobileNetV3-Large (1 seed) | 2.98 | 81.98 | 74.10 | 1.88 | 1.63 |
+| E2 | GeoMLP only (MediaPipe features) | 0.09 | 66.35 ± 0.24 | 56.47 ± 0.41 | 2.47 ± 0.20 | 2.42 ± 0.31 |
+| E4 | Naive concatenation (collapsed, diagnostic) | 12.39 | 65.90 ± 0.80 | 55.49 ± 1.37 | 3.82 ± 0.43 | 2.61 ± 0.28 |
+
+Stress Macro-F1 under severe low light (gamma 3.5) is 72.15 ± 1.60 for UG-DSF against
+69.77 ± 1.30 for the ResNet-18 baseline. Full clean + 6-condition stress tables, per-model
+provenance and the list of extra seeds live in [`MODEL_LIST.md`](MODEL_LIST.md) and
+[`models.json`](models.json); result tables are in [`reports/`](reports/).
+
+## Test server
 
 ```bash
-# 1. environment (Python 3.10)
 uv venv --python 3.10 .venv
 uv pip install --python .venv/Scripts/python.exe --prerelease=allow -r requirements.txt
 uv pip install --python .venv/Scripts/python.exe -r requirements-app.txt
 
-# 2. run the test server
-.venv/Scripts/python.exe -m streamlit run app.py
-#   -> http://localhost:8501   (share on the LAN: --server.address 0.0.0.0)
+.venv/Scripts/python.exe -m streamlit run app.py            # http://localhost:8501
+# LAN:  .venv/Scripts/python.exe -m streamlit run app.py --server.address 0.0.0.0 --server.port 8505
 ```
 
-## What is in here
+| tab | what it does |
+|---|---|
+| Predict | upload an image or draw a random RAF-DB test face, pick a condition (clean, γ 0.4/2.5/3.5, eyes/mouth occluded); shows label, confidence, probability bars, gate weight `w_geo`, detector confidence, stream scores `s_rgb`/`s_geo`, raw logits and the 66-D geometry vector |
+| Stress sweep | the same face through all 6 conditions — thumbnails and a table |
+| Batch benchmark | a checkpoint over 100 / 500 / all 3,068 test images; Acc, Macro-F1, ECE pre/post temperature scaling, NLL, Brier next to the stored eval, plus a confusion matrix |
+| Side-by-side | one image through all 7 in-repo checkpoints (sequential, cache cleared between models) with a consensus row |
+| Models | the model registry table from `models.json` |
+
+The dataset-backed tabs need RAF-DB at `paths.dataset_root` in
+[`configs/base.yaml`](configs/base.yaml); the app says so instead of crashing when it is missing.
+**The RAF-DB dataset is not redistributed here.**
+
+## Using a bundle from Python
+
+```python
+from src.inference import ModelBundle
+
+b = ModelBundle.from_file("weights/E5_s42.pt")   # SHA-256 checked, fp16 -> fp32 on load
+out = b.predict("face.jpg")                      # pass attention=False on CPU-only torch
+print(out["label"], out["confidence"], out["probs"].round(3))
+```
+
+Bundles are self-contained: weights, model config, geometry scaler, class names and the fitted
+temperature. Extra seeds and checkpoints (s43/s44, E1b, E2, E4) are distributed as GitHub
+Release assets and fetched on demand by `src.inference.ensure_weights(model_id, seed)` with
+SHA-256 verification against `weights/SHA256SUMS`.
+
+## Repo layout
 
 | path | what |
 |---|---|
-| `app.py`, `streamlit_app/` | test server: Predict · Stress sweep · Batch benchmark · Side-by-side · Models |
-| `weights/` | 7 seed-42 model bundles (fp16, self-contained: weights + config + scaler + calibration) |
-| `models.json`, `MODEL_LIST.md` | model list with 3-seed metrics and checkpoint locations |
-| `src/` | models, data pipeline, MediaPipe features, metrics, trainer, inference, quantisation |
-| `scripts/` | export / verify / registry builders, smoke test, figure scripts |
-| `reports/` | result tables and figures |
-| `configs/` | experiment configs (YAML) |
+| `app.py`, `streamlit_app/` | test server (UI + cached bundle / MediaPipe layer) |
+| `weights/` | 7 seed-42 fp16 bundles + `SHA256SUMS` |
+| `models.json`, `MODEL_LIST.md` | model registry (3-seed metrics, provenance, release assets) |
+| `src/` | models, data pipeline, MediaPipe features, losses, metrics, trainer, stress tests, inference, quantisation |
+| `train.py`, `eval.py`, `control.py` | training, evaluation (clean + 5 stress conditions + calibration), live run control |
+| `configs/` | YAML experiment configs (`base.yaml` holds the fixed 90/10 split) |
+| `scripts/` | export/verify bundles, registry builder, smoke test, figure and table scripts |
+| `runs/` | per-run metadata only (`eval.json`, `metrics.csv`, `config.json`, `run_summary.json`, `preds_*.npz`) — raw `.pt` checkpoints stay local |
+| `splits/split_keys.json` | the fixed stratified split keys (split seed 42) |
+| `reports/` | result, stress and efficiency tables (Markdown + LaTeX) |
+| `export/` | manifest, compression report, phase status notes |
+| `docs/` | working notes and the app screenshot |
 
-The RAF-DB dataset itself is **not** redistributed here — place it at the path in
-`configs/base.yaml` (`paths.dataset_root`) to use the dataset-backed tabs.
+## Method in one paragraph
+
+RAF-DB single-label subset: 12,271 official train images split 90:10 (11,043 train / 1,228 val,
+stratified, seed 42), and 3,068 official test images never seen during training. MediaPipe Face
+Landmarker runs offline once per image and caches the 66-D geometry vector, a detection flag
+`m` and a confidence `c` (zero vector and `m = c = 0` when no face is found, about 6.9% of
+images). For stress conditions the geometry is re-extracted from the degraded images. The gate
+weights each stream by `α = exp(−s)` where `s` is a learned per-stream log-variance; the fusion
+is a residual correction, `h = u_rgb + w_geo · delta(u_rgb, u_geo)`, so at initialisation the
+clean RGB feature passes through untouched. Exact equations and layer shapes are in
+[`reports/methodology_facts.md`](reports/methodology_facts.md).
+
+## Reproduction notes
+
+- Fixed split: never change `data.split_seed` or `data.val_fraction`.
+- Temperature scaling is fitted on the validation split only; the test set is used once per run by `eval.py`.
+- `scripts/smoke_test.py` checks device, dataloader, pause/resume and CPU-only checkpoint saves; it must end with `=== 0 failure(s) ===`.
+- Training env is pinned (`requirements.txt`): Python 3.10, torch 2.4.1+cpu with torch-directml (Radeon RX 6700S), MediaPipe 1.2.3.
+
+## License
+
+Code MIT (see [`LICENSE`](LICENSE)). RAF-DB is not included and remains under its own terms.
+MediaPipe model assets in `assets/` are Apache-2.0.
