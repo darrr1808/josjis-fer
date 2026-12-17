@@ -8,8 +8,8 @@ _2026-12-17 (WIB) — app-first pass done; benchmark + standalone demo still to 
 | 4.1b | `MediaPipeExtractor.detect_box()` — BlazeFace bbox mapped back through the 20% pad + 256 upscale | done |
 | 4.2 | `streamlit_app/live.py` — FrameSource (webcam / video / image list), `analyze()`, `annotate()` with in-frame probability bars + HUD | done |
 | 4.3 | `app.py` — 📷 Live tab (source radio, condition simulator, auto-crop, EMA smoothing, Save-frame) + sidebar Compute selector (auto + every detected adapter) | done |
-| 4.4 | `scripts/live_demo.py` standalone OpenCV window + `--record` | pending (the Live tab now streams via `streamlit_app/mjpeg.py`) |
-| 4.5 | `scripts/bench_backends.py` → `reports/device_benchmark.md` | pending |
+| 4.4 | `scripts/live_demo.py` standalone OpenCV window + `--record` (cam / video / images; headless timing mode) | done |
+| 4.5 | `scripts/bench_backends.py` → `reports/device_benchmark.md` (+ .json) — 3 devices × E1/E5 | done |
 | 4.6 | verification + docs + push | this commit |
 
 ## Measured on this machine (RX 6700S via DirectML, fp32)
@@ -58,3 +58,13 @@ bytes straight to the browser) — that is UI overhead, not the model. The stand
   Camo Studio's virtual camera appears after it is started + ↻.
 - Verified: AppTest start/stop 0 exceptions; worker HTTP `/stream` & `/stats`; Chrome renders the
   stream natively and inside a `components.html` iframe (340x340 frame + HUD + class bars).
+
+
+## Third pass — standalone demo + device benchmark (2026-12-17)
+
+- `scripts/live_demo.py`: OpenCV window, keys q / s (snapshot) / r (record toggle), `--source auto|cam:N|cam:<name>|video:<path>|images`, `--record x.mp4`, `--max-frames N --headless` for timing,
+  `--list-cameras`, `--list-models`. Headless check: E5+images 30 frames = 19.0 fps mean (p50 37.4 ms per frame incl. first-frame warmup), E1 RGB-only = 33.8 fps; record -> 30-frame mp4 (430 KB) -> `--source video:` reads back fine.
+- `scripts/bench_backends.py --n 40 --n-crop 20` -> `reports/device_benchmark.md` + `.json`:
+  E5 on RX 6700S: forward 14.3 ms, predict 36.9 ms, live loop 42.5 ms (27 img/s); CPU: 36.7 / 60.1 / 66.5 (17 img/s);
+  E1 on RX 6700S: 5.5 / 7.4 ms (134 img/s); MediaPipe geometry alone 21.3 ms CPU.
+  iGPU (`dml:1`) is almost as fast as the dGPU for this tiny CNN (DirectML dispatch-bound) — the ladder still prefers the discrete GPU.

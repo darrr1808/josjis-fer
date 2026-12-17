@@ -45,7 +45,7 @@ uv pip install --python .venv/Scripts/python.exe -r requirements-app.txt
 | tab | what it does |
 |---|---|
 | Predict | upload an image or draw a random RAF-DB test face, pick a condition (clean, γ 0.4/2.5/3.5, eyes/mouth occluded); shows label, confidence, probability bars, gate weight `w_geo`, detector confidence, stream scores `s_rgb`/`s_geo`, raw logits and the 66-D geometry vector |
-| Live | live-ish camera: webcam, or RAF-DB test images cycling (no camera needed). Each frame: BlazeFace crop → MediaPipe geometry → model → annotated frame with label, `w_geo`, class bars and an fps/latency HUD; condition simulator and EMA smoothing on/off |
+| Live | camera by device name (built-in webcam, phone / Camo Studio virtual cameras — ↻ to rescan) or RAF-DB test images cycling. A worker thread runs BlazeFace crop → MediaPipe geometry → model → annotated frame (label, `w_geo`, class bars, fps/ms HUD) and serves it as MJPEG (~29 fps on the RX 6700S); condition simulator, EMA smoothing, Start/Stop |
 | Stress sweep | the same face through all 6 conditions — thumbnails and a table |
 | Batch benchmark | a checkpoint over 100 / 500 / all 3,068 test images; Acc, Macro-F1, ECE pre/post temperature scaling, NLL, Brier next to the stored eval, plus a confusion matrix |
 | Side-by-side | one image through all 7 in-repo checkpoints (sequential, cache cleared between models) with a consensus row |
@@ -79,6 +79,35 @@ cpu   | CPU (8 threads) | cpu
 auto  -> dml:0   AMD Radeon RX 6700S · DirectML
 ```
 
+## Live camera without Streamlit
+
+`scripts/live_demo.py` runs the same pipeline in a native OpenCV window (faster than the web UI
+and it can record):
+
+```bash
+.venv/Scripts/python.exe scripts/live_demo.py                       # first camera, else test images
+.venv/Scripts/python.exe scripts/live_demo.py --list-cameras
+.venv/Scripts/python.exe scripts/live_demo.py --source "cam:Camo"   # device-name match
+.venv/Scripts/python.exe scripts/live_demo.py --source cam:1 --record demo.mp4
+.venv/Scripts/python.exe scripts/live_demo.py --source video:clip.mp4
+.venv/Scripts/python.exe scripts/live_demo.py --source images --max-frames 200 --headless   # timing
+```
+
+Keys in the window: `q`/`Esc` quit · `s` snapshot to `runtime/` · `r` toggle recording.
+
+### Measured speed (`reports/device_benchmark.md`, 40 RAF-DB test images, batch 1)
+
+| device | E1 forward / predict ms | E5 forward / predict ms | E5 live loop (crop) | E5 img/s |
+|---|---:|---:|---:|---:|
+| AMD Radeon RX 6700S · DirectML | 5.5 / 7.4 | 14.3 / 36.9 | 42.5 ms | 27 |
+| AMD Radeon(TM) Graphics · DirectML (iGPU) | 7.1 / 8.9 | 15.6 / 38.0 | 43.6 ms | 26 |
+| CPU (8 threads) | 27.1 / 28.7 | 36.7 / 60.1 | 66.5 ms | 17 |
+
+MediaPipe geometry alone costs ~21 ms of CPU per frame, which is why the gated models are
+CPU-bound while the GPU sits near idle (the CNN is only ~5–14 ms of work per image).
+`scripts/bench_backends.py` regenerates the table on any machine (it probes CUDA / ROCm /
+DirectML / MPS / CPU automatically).
+
 ## Using a bundle from Python
 
 ```python
@@ -104,10 +133,10 @@ SHA-256 verification against `weights/SHA256SUMS`.
 | `src/` | models, data pipeline, MediaPipe features, losses, metrics, trainer, stress tests, inference, quantisation |
 | `train.py`, `eval.py`, `control.py` | training, evaluation (clean + 5 stress conditions + calibration), live run control |
 | `configs/` | YAML experiment configs (`base.yaml` holds the fixed 90/10 split) |
-| `scripts/` | export/verify bundles, registry builder, smoke test, figure and table scripts |
+| `scripts/` | export/verify bundles, registry builder, smoke test, figure and table scripts, `live_demo.py`, `bench_backends.py` |
 | `runs/` | per-run metadata only (`eval.json`, `metrics.csv`, `config.json`, `run_summary.json`, `preds_*.npz`) — raw `.pt` checkpoints stay local |
 | `splits/split_keys.json` | the fixed stratified split keys (split seed 42) |
-| `reports/` | result, stress and efficiency tables (Markdown + LaTeX) |
+| `reports/` | result, stress and efficiency tables (Markdown + LaTeX), `device_benchmark.md` |
 | `export/` | manifest, compression report, phase status notes |
 | `docs/` | working notes and the app screenshot |
 

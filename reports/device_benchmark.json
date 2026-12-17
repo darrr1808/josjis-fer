@@ -1,0 +1,166 @@
+{
+ "generated": "2026-12-17T19:13:57+07:00",
+ "platform": "Windows-10-10.0.26300-SP0",
+ "python": "3.10.20",
+ "torch": "2.4.1+cpu",
+ "images": 40,
+ "crop_frames": 20,
+ "mediapipe_cpu_ms": {
+  "median": 21.27604999986943,
+  "mean": 21.019289999958346,
+  "p95": 25.24239000022135
+ },
+ "rows": [
+  {
+   "device": "dml:0",
+   "device_label": "AMD Radeon RX 6700S \u00b7 DirectML",
+   "kind": "discrete",
+   "model": "E1",
+   "uses_geo": false,
+   "params_m": 11.18,
+   "forward_ms": {
+    "median": 5.508249999820691,
+    "mean": 5.385509999860005,
+    "p95": 5.991999999878318
+   },
+   "predict_ms": {
+    "median": 7.448899999872083,
+    "mean": 7.390647500005798,
+    "p95": 7.900005000283272
+   },
+   "live_loop_ms": {
+    "median": 10.052300000097603,
+    "mean": 9.898234999991473,
+    "p95": 10.403705000180707
+   },
+   "live_loop_crop": false,
+   "img_per_s": 134.2
+  },
+  {
+   "device": "dml:0",
+   "device_label": "AMD Radeon RX 6700S \u00b7 DirectML",
+   "kind": "discrete",
+   "model": "E5",
+   "uses_geo": true,
+   "params_m": 12.59,
+   "forward_ms": {
+    "median": 14.26080000010188,
+    "mean": 14.14920499987602,
+    "p95": 14.873459999716943
+   },
+   "predict_ms": {
+    "median": 36.93929999963075,
+    "mean": 36.98103750004975,
+    "p95": 39.8588899999595
+   },
+   "live_loop_ms": {
+    "median": 42.4850500003231,
+    "mean": 42.44321999995009,
+    "p95": 44.94879999942896
+   },
+   "live_loop_crop": true,
+   "img_per_s": 27.1
+  },
+  {
+   "device": "dml:1",
+   "device_label": "AMD Radeon(TM) Graphics \u00b7 DirectML",
+   "kind": "integrated",
+   "model": "E1",
+   "uses_geo": false,
+   "params_m": 11.18,
+   "forward_ms": {
+    "median": 7.057899999381334,
+    "mean": 6.9899899999654735,
+    "p95": 7.527305000166962
+   },
+   "predict_ms": {
+    "median": 8.86519999949087,
+    "mean": 8.837762499865676,
+    "p95": 9.648350000270511
+   },
+   "live_loop_ms": {
+    "median": 11.76240000040707,
+    "mean": 11.664579999978741,
+    "p95": 12.495959999932893
+   },
+   "live_loop_crop": false,
+   "img_per_s": 112.8
+  },
+  {
+   "device": "dml:1",
+   "device_label": "AMD Radeon(TM) Graphics \u00b7 DirectML",
+   "kind": "integrated",
+   "model": "E5",
+   "uses_geo": true,
+   "params_m": 12.59,
+   "forward_ms": {
+    "median": 15.610949999881996,
+    "mean": 15.570295000088663,
+    "p95": 17.23961499997131
+   },
+   "predict_ms": {
+    "median": 37.96490000013364,
+    "mean": 37.6218149999886,
+    "p95": 40.61943500009875
+   },
+   "live_loop_ms": {
+    "median": 43.62429999946471,
+    "mean": 43.446389999871826,
+    "p95": 45.95069000019976
+   },
+   "live_loop_crop": true,
+   "img_per_s": 26.3
+  },
+  {
+   "device": "cpu",
+   "device_label": "CPU (8 threads)",
+   "kind": "cpu",
+   "model": "E1",
+   "uses_geo": false,
+   "params_m": 11.18,
+   "forward_ms": {
+    "median": 27.068700000199897,
+    "mean": 27.13806000006116,
+    "p95": 28.44117500012544
+   },
+   "predict_ms": {
+    "median": 28.730049999921903,
+    "mean": 28.748727499964843,
+    "p95": 30.166489999601254
+   },
+   "live_loop_ms": {
+    "median": 30.811300000095798,
+    "mean": 30.933384999934788,
+    "p95": 31.7779449995669
+   },
+   "live_loop_crop": false,
+   "img_per_s": 34.8
+  },
+  {
+   "device": "cpu",
+   "device_label": "CPU (8 threads)",
+   "kind": "cpu",
+   "model": "E5",
+   "uses_geo": true,
+   "params_m": 12.59,
+   "forward_ms": {
+    "median": 36.72354999980598,
+    "mean": 36.62246999997478,
+    "p95": 38.685069999974075
+   },
+   "predict_ms": {
+    "median": 60.13135000011971,
+    "mean": 59.92924750000839,
+    "p95": 63.02591499920709
+   },
+   "live_loop_ms": {
+    "median": 66.47995000002993,
+    "mean": 66.09004500000992,
+    "p95": 69.20695000026171
+   },
+   "live_loop_crop": true,
+   "img_per_s": 16.6
+  }
+ ],
+ "errors": []
+}
