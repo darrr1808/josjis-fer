@@ -132,6 +132,11 @@ def _live_tick(mid: str, device_key: str, dev_label: str, cond: str, crop: bool,
             "no-extractor": "Auto face crop needs a geometric model (E5, E3, E1_darkaug, …) — "
                             "pick one in the sidebar, or turn off Auto face crop.",
         }.get(status, status)
+        _fr = np.asarray(frame, dtype="float32")
+        if status == "no-face" and float(_fr.mean()) < 2.0 and float(_fr.std()) < 1.5:
+            hint = ("The camera is returning **black frames** (mean pixel < 2/255). The sensor is blocked, "
+                    "not the app: on ASUS laptops press **Fn+F10** (camera kill switch), open the privacy "
+                    "shutter if the model has one, close any app holding the camera, then restart live.")
         st.caption(f"⛔ {hint}")
         return
 
