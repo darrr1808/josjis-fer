@@ -29,7 +29,8 @@ if str(ROOT) not in sys.path:
 st.set_page_config(page_title="UG-DSF · Facial Expression Test Server", page_icon="🙂",
                    layout="wide", initial_sidebar_state="expanded")
 
-from streamlit_app import core, live  # noqa: E402
+import streamlit.components.v1 as components  # noqa: E402
+from streamlit_app import core, live, mjpeg  # noqa: E402
 import io as _io  # noqa: E402
 import time as _time  # noqa: E402
 
@@ -102,78 +103,29 @@ with st.sidebar:
 bundle = core.get_bundle(mid)
 
 # ============================================================================== live
-@st.fragment(run_every=0.15)
-def _live_tick(mid: str, device_key: str, dev_label: str, cond: str, crop: bool, smooth: bool):
-    """One camera tick: read -> face crop -> model -> annotated frame + stats."""
-    src = st.session_state.get("live_src")
-    if src is None:
-        st.info("Press **Start live** to open the source.")
-        return
-    bundle = core.get_bundle(mid)
-    frame = src.read()
-    if frame is None:
-        st.warning(f"No frame from {src.describe()} — is the camera in use by another app?")
-        return
-    extractor = core.get_extractor() if bundle.uses_geo else None
-    out, status, box = live.analyze(bundle, frame, extractor, core.device_for(device_key),
-                                    condition=cond, crop=crop)
-    now = _time.time()
-    ts = st.session_state.setdefault("live_ts", [])
-    ts.append(now)
-    del ts[:-40]
-    fps = (len(ts) - 1) / (ts[-1] - ts[0]) if len(ts) > 1 and ts[-1] > ts[0] else 0.0
-
-    if out is None:
-        st.image(live.annotate(frame, hud=f"{status} | fps {fps:.1f} | {dev_label}"),
-                 width=360 if frame.shape[1] == live.TARGET_SIZE else "stretch")
-        hint = {
-            "no-face": "No face found in the frame (BlazeFace). Move closer / add light, "
-                       "or turn off **Auto face crop** to feed the whole frame.",
-            "no-extractor": "Auto face crop needs a geometric model (E5, E3, E1_darkaug, …) — "
-                            "pick one in the sidebar, or turn off Auto face crop.",
-        }.get(status, status)
-        _fr = np.asarray(frame, dtype="float32")
-        if status == "no-face" and float(_fr.mean()) < 2.0 and float(_fr.std()) < 1.5:
-            hint = ("The camera is returning **black frames** (mean pixel < 2/255). The sensor is blocked, "
-                    "not the app: on ASUS laptops press **Fn+F10** (camera kill switch), open the privacy "
-                    "shutter if the model has one, close any app holding the camera, then restart live.")
-        st.caption(f"⛔ {hint}")
-        return
-
-    probs = np.asarray(out["probs"], dtype="float64")
-    if smooth:
-        prev = st.session_state.get("live_ema")
-        if prev is not None and getattr(prev, "shape", None) == probs.shape:
-            probs = 0.65 * prev + 0.35 * probs
-        st.session_state["live_ema"] = probs
-    else:
-        st.session_state.pop("live_ema", None)
-
-    pred = int(probs.argmax())
-    label = bundle.class_names[pred]
-    conf = float(probs[pred])
-    disp = dict(out)
-    disp.update(label=label, confidence=conf, probs=probs)
-
-    hud = f"fps {fps:.1f} | {out['ms']:.0f} ms | {dev_label}"
-    ann = live.annotate(frame, disp, box, hud=hud, probs=probs, classes=bundle.class_names)
-    import cv2 as _cv2
-    _ok, _jpg = _cv2.imencode(".jpg", _cv2.cvtColor(ann, _cv2.COLOR_RGB2BGR),
-                              [int(_cv2.IMWRITE_JPEG_QUALITY), 82])
-    jbytes = _jpg.tobytes()
-    st.image(jbytes, width=360 if frame.shape[1] == live.TARGET_SIZE else "stretch")
-
-    top = np.argsort(probs)[::-1][:3]
-    runner = "  ·  ".join(f"{bundle.class_names[i]} {probs[i] * 100:.0f}%" for i in top[1:])
-    st.markdown(f"**{label} · {conf * 100:.1f}%**   ·   {runner}   ·   {fps:.1f} fps · {out['ms']:.0f} ms")
-    if bundle.uses_geo:
-        st.caption(f"w_geo **{out.get('w_geo', float('nan')):.3f}** · face {'yes' if out['m'] > 0.5 else 'no'}"
-                   f" (c **{out['c']:.2f}**) · s_rgb **{out.get('s_rgb', float('nan')):.2f}** · "
-                   f"s_geo **{out.get('s_geo', float('nan')):.2f}**")
-
-    st.download_button("💾 Save this frame", jbytes,
-                       file_name=f"ugdsf_live_{_time.strftime('%Y%m%d_%H%M%S')}.jpg",
-                       mime="image/jpeg", key=f"live_dl_{int(now // 2)}")
+def _live_html(port: int) -> str:
+    return f"""<!doctype html><html><body style="margin:0;background:transparent;font-family:system-ui,sans-serif">
+<img id="v" src="http://127.0.0.1:{port}/stream" style="width:100%;max-width:560px;border-radius:10px;display:block;background:#111"/>
+<div id="s" style="font-size:13px;color:#9aa0a6;padding:6px 2px 0">connecting…</div>
+<div id="h" style="font-size:13px;color:#e8a33d;padding:2px 0 0"></div>
+<script>
+const P = {port};
+async function tick() {{
+  try {{
+    const r = await fetch('http://127.0.0.1:' + P + '/stats');
+    const j = await r.json();
+    const S = document.getElementById('s'), H = document.getElementById('h');
+    if (j.status === 'ok') {{
+      S.textContent = `${{j.label}} · ${{(j.confidence * 100).toFixed(1)}}%   |   fps ${{j.fps.toFixed(1)}} · ${{j.ms.toFixed(0)}} ms   |   w_geo ${{j.w_geo.toFixed(3)}} · face ${{j.m > 0.05 ? 'yes' : 'no'}} (c ${{j.c.toFixed(2)}}) · s_rgb ${{j.s_rgb.toFixed(2)}} · s_geo ${{j.s_geo.toFixed(2)}}`;
+      H.textContent = '';
+    }} else {{
+      S.textContent = j.status + ' · fps ' + j.fps.toFixed(1) + ' · ' + j.ms.toFixed(0) + ' ms';
+      H.textContent = j.hint || '';
+    }}
+  }} catch (e) {{ /* server closed */ }}
+}}
+setInterval(tick, 250); tick();
+</script></body></html>"""
 
 
 # ============================================================================= header
@@ -276,15 +228,23 @@ with tab_predict:
 
 # ============================================================================== LIVE
 with tab_live:
-    st.caption("Live-ish camera mode: every frame goes BlazeFace face crop → MediaPipe geometry → "
-               "model → calibrated softmax, on the compute device selected in the sidebar. "
-               "Flip **Start live** off to stop.")
-    src_opts = ["Webcam 0", "Webcam 1"] + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
-    _prev_src = st.session_state.get("live_src_name", src_opts[0])
-    if _prev_src not in src_opts:
-        _prev_src = src_opts[0]
-    src_name = st.radio("Source", src_opts, index=src_opts.index(_prev_src), horizontal=True,
-                        key="live_src_sel")
+    st.caption("Live camera: every frame goes BlazeFace face crop → MediaPipe geometry → model → "
+               "calibrated softmax → annotated JPEG, on the compute device selected in the sidebar. "
+               "A local worker thread serves the stream as smooth MJPEG (no per-frame Streamlit rerun); "
+               "press **Stop** to end it.")
+    _cams = core.camera_list()
+    src_opts = list(_cams) + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
+    if not src_opts:
+        src_opts = ["(no camera found)"]
+    _prev_src = st.session_state.get("live_src_name")
+    _src_idx = src_opts.index(_prev_src) if _prev_src in src_opts else 0
+    _csrc, _cref = st.columns([6, 1])
+    src_name = _csrc.selectbox("Camera / source", src_opts, index=_src_idx, key="live_src_sel",
+                               help="Windows camera devices by name — virtual cameras (Camo Studio, OBS, "
+                                    "phone link) appear here too. 'Test images (RAF-DB)' runs without a camera.")
+    if _cref.button("↻", key="live_rescan", help="Rescan cameras (start Camo Studio first, then rescan)"):
+        core.camera_list.clear()
+        st.rerun()
     c1, c2, c3 = st.columns([1.4, 1, 1])
     cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
                              format_func=core.COND_LABELS.get, key="live_cond")
@@ -294,48 +254,63 @@ with tab_live:
     smooth_on = c3.toggle("Smooth", value=True, key="live_smooth",
                           help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
                                "does not flicker frame to frame.")
-    run = st.toggle("▶️ Start live", key="live_on")
 
-    _is_cam = src_name.startswith("Webcam")
-    _want = ("cam", int(src_name.split()[-1])) if _is_cam else ("images", None)
-    _have = st.session_state.get("live_src_spec")
-    if run and (st.session_state.get("live_src") is None or _have != _want):
-        old = st.session_state.pop("live_src", None)
-        if old is not None:
-            old.release()
-        try:
-            if _is_cam:
-                st.session_state["live_src"] = live.FrameSource("cam", int(_want[1]))
-            else:
-                df = core.test_table()
-                rng = np.random.default_rng(7)
-                pick = rng.choice(len(df), size=min(64, len(df)), replace=False)
-                paths = [df.iloc[int(i)]["path"] for i in pick]
-                st.session_state["live_src"] = live.FrameSource("images", images=paths)
-            st.session_state["live_src_spec"] = _want
-        except Exception as e:  # noqa: BLE001
-            st.error(f"Could not open {src_name}: {e}")
-            st.session_state["live_src"] = None
-        st.session_state["live_ema"] = None
-        st.session_state["live_ts"] = []
+    _worker = st.session_state.get("live_worker")
+    _alive = bool(_worker is not None and _worker.running)
+    if _worker is not None and not _alive and st.session_state.get("live_port") is not None:
+        _srv = st.session_state.pop("live_server", None)
+        if _srv is not None:
+            _srv.stop()
+        st.session_state.pop("live_port", None)
 
-    if not run:
-        old = st.session_state.pop("live_src", None)
-        if old is not None:
-            old.release()
-        st.session_state.pop("live_src_spec", None)
-        st.info("Pick a source, then flip **▶️ Start live**. "
-                "No camera? Use **Test images (RAF-DB)** to cycle real test faces.")
+    b1, b2 = st.columns([1, 2.4])
+    if not _alive:
+        if b1.button("▶️ Start live", key="live_start", type="primary"):
+            _is_cam = src_name in _cams
+            try:
+                if _is_cam:
+                    _src = live.FrameSource("cam", _cams.index(src_name), name=src_name)
+                else:
+                    df = core.test_table()
+                    rng = np.random.default_rng(7)
+                    pick = rng.choice(len(df), size=min(64, len(df)), replace=False)
+                    _src = live.FrameSource("images", images=[df.iloc[int(i)]["path"] for i in pick])
+                if not _src.is_open:
+                    raise RuntimeError("device did not open (camera busy or missing)")
+                _bun = core.get_bundle(mid)
+                _w, _srv = mjpeg.launch(
+                    _bun, _src, core.get_extractor() if _bun.uses_geo else None,
+                    core.device_for(device), dev_label, condition=cond_live,
+                    crop=crop_on, smooth=smooth_on)
+                st.session_state.update(live_worker=_w, live_server=_srv, live_port=_srv.port,
+                                        live_src_name=src_name)
+            except Exception as e:  # noqa: BLE001
+                st.error(f"Could not start {src_name}: {e}")
+            st.rerun()
     else:
-        _src = st.session_state.get("live_src")
-        if _src is None:
-            st.error(f"Source '{src_name}' is not available (camera busy or missing).")
-        elif not _src.is_open:
-            st.error(f"Source '{src_name}' is not available (camera busy or missing).")
-        else:
-            st.caption(f"Running on **{dev_label}** · source: {_src.describe()} · condition: "
-                       f"{core.COND_LABELS.get(cond_live, cond_live)}")
-            _live_tick(mid, device, dev_label, cond_live, crop_on, smooth_on)
+        if b1.button("⏹ Stop", key="live_stop"):
+            _w = st.session_state.pop("live_worker", None)
+            _srv = st.session_state.pop("live_server", None)
+            if _w is not None:
+                _w.stop()
+            if _srv is not None:
+                _srv.stop()
+            st.session_state.pop("live_port", None)
+            st.rerun()
+
+    if _alive:
+        _port = int(st.session_state["live_port"])
+        _w = st.session_state["live_worker"]
+        st.caption(f"Streaming **{_w.src.describe()}** · condition **{core.COND_LABELS.get(cond_live, cond_live)}** "
+                   f"· **{dev_label}** · worker thread at 127.0.0.1:{_port}")
+        components.html(_live_html(_port), height=520)
+        st.markdown(f"[Open the raw stream in a new tab](http://127.0.0.1:{_port}/stream) · "
+                    f"[stats JSON](http://127.0.0.1:{_port}/stats)")
+    else:
+        _hint = ("No camera device was found — start Camo Studio (or plug a webcam), press ↻ and pick it. "
+                 if not _cams else "")
+        st.info(_hint + "Pick a source, then press **▶️ Start live**. "
+                "A phone webcam (Camo Studio) shows up as its own device in the list — press ↻ after starting it.")
 
 # ============================================================================ 2. STRESS
 with tab_stress:

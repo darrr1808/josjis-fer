@@ -89,6 +89,13 @@ def auto_device() -> dict:
     return runtime.resolve("auto").as_dict()
 
 
+@st.cache_data(ttl=15, show_spinner=False)
+def camera_list() -> list[str]:
+    """Video capture devices (names, DirectShow order). TTL-cached; call .clear() to rescan."""
+    from streamlit_app import live as _live
+    return _live.list_cameras()
+
+
 def gpu_available() -> bool:
     return any(p["key"] != "cpu" for p in device_profiles())
 

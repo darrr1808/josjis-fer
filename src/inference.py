@@ -195,7 +195,12 @@ class ModelBundle:
     def predict_tensor(self, img: torch.Tensor, geo: torch.Tensor | None = None,
                        m: torch.Tensor | None = None, c: torch.Tensor | None = None,
                        device: str | torch.device = "cpu") -> dict[str, np.ndarray]:
-        model = self.model.to(device).eval()
+        model = self.model.eval()
+        _dev_s = str(device)
+        if getattr(self, "_bound_device", None) != _dev_s:
+            # move weights once per device: on DirectML every .to() call costs ~1.5 ms
+            model = model.to(device)
+            self._bound_device = _dev_s
         B = img.shape[0]
         if geo is None:
             geo = torch.zeros(B, self.geo_dim)

@@ -11,6 +11,7 @@ Shared by the app's 📷 Live tab and (later) ``scripts/live_demo.py``:
 from __future__ import annotations
 
 import time
+from functools import lru_cache
 from pathlib import Path
 from typing import Iterable, Sequence
 
@@ -20,14 +21,49 @@ CROP_MARGIN = 0.30        # square crop = face box * (1 + margin)
 TARGET_SIZE = 100         # RAF-DB aligned image size; bundle transform resizes 100->224
 
 
+# ------------------------------------------------------------------------ cameras
+def list_cameras() -> list[str]:
+    """Names of the video capture devices, in the order OpenCV DirectShow indexes them.
+
+    Uses pygrabber (tiny comtypes wrapper around the DirectShow moniker enumeration) when
+    available so virtual cameras (Camo Studio, OBS, ...) show up under their real names;
+    falls back to probing indices when COM enumeration is unavailable.
+    """
+    try:
+        import comtypes
+        try:
+            comtypes.CoInitialize()
+        except Exception:  # noqa: BLE001 - already initialised
+            pass
+        from pygrabber.dshow_graph import FilterGraph
+        names = [str(n).strip() for n in FilterGraph().get_input_devices() if str(n).strip()]
+        if names:
+            return names
+    except Exception:  # noqa: BLE001 - fall back to probing
+        pass
+    import cv2
+    backend = getattr(cv2, "CAP_DSHOW", cv2.CAP_ANY) if hasattr(cv2, "CAP_DSHOW") else cv2.CAP_ANY
+    found: list[str] = []
+    for i in range(4):
+        try:
+            cap = cv2.VideoCapture(i, backend)
+            if cap.isOpened():
+                found.append(f"Camera {i}")
+            cap.release()
+        except Exception:  # noqa: BLE001
+            break
+    return found
+
+
 # ------------------------------------------------------------------------ sources
 class FrameSource:
     """Frame pump.  kind: 'cam' (webcam index) | 'video' (file) | 'images' (list)."""
 
     def __init__(self, kind: str, target: int | str | None = None,
-                 images: Iterable[str | Path] | None = None):
+                 images: Iterable[str | Path] | None = None, name: str | None = None):
         self.kind = kind
         self.target = target
+        self.name = name
         self._cap = None
         self._images = [str(p) for p in (images or [])]
         self._i = 0
@@ -72,7 +108,7 @@ class FrameSource:
 
     def describe(self) -> str:
         if self.kind == "cam":
-            return f"webcam {self.target}"
+            return self.name or f"camera {self.target}"
         if self.kind == "video":
             return f"video {Path(str(self.target)).name}"
         return f"{len(self._images)} images"

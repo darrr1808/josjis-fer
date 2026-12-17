@@ -1,3 +1,4 @@
 # Extra packages for the Streamlit test server (installed on top of the training env).
 # Training deps stay pinned in requirements.txt — this only adds the UI layer.
 streamlit==1.65.0
+pygrabber==0.2   # camera names (DirectShow enumeration; pulls comtypes)
