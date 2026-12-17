@@ -22,8 +22,10 @@ verifies its SHA-256 against ``weights/SHA256SUMS`` before returning the path.
 """
 from __future__ import annotations
 
+import contextlib
 import hashlib
 import os
+import threading
 import urllib.error
 import urllib.request
 from pathlib import Path
@@ -37,6 +39,29 @@ from src.metrics import softmax_np
 from src.models import USES_GEO, build_model
 from src.quantize import dequantize_state, state_nbytes
 from src.stress import apply_condition
+
+# DirectML device instances can be suspended by the driver: a TDR reset, another process tearing
+# down its DML context, a GPU switch, or the machine waking from sleep. The error surfaces as
+# RuntimeError("The GPU device instance has been suspended. Use GetDeviceRemovedReason ...").
+# torch_directml is also not safe to drive from two threads at once (the Streamlit main thread and
+# the live MJPEG worker), so every DirectML forward goes through this lock.
+_DML_LOCK = threading.RLock()
+_RESET_HINTS = (
+    "device instance has been suspended",
+    "device removed",
+    "dxgi_error_device_removed",
+    "dxgi_error_device_hung",
+    "dxgi_error_device_reset",
+    "0x887a0005",
+    "0x887a0006",
+    "0x887a0007",
+)
+
+
+def is_device_reset(exc: BaseException) -> bool:
+    """True when a RuntimeError looks like a lost DirectML/CUDA device context."""
+    msg = str(exc).lower()
+    return any(h in msg for h in _RESET_HINTS)
 
 ROOT = Path(__file__).resolve().parents[1]
 WEIGHTS_DIR = ROOT / "weights"
@@ -162,6 +187,9 @@ class ModelBundle:
         self.uses_geo: bool = self.model_name in USES_GEO
         self._model: torch.nn.Module | None = None
         self._tf = None
+        self._bound_device: str | None = None   # device the module currently lives on
+        self._disabled_device: str | None = None  # device that was reset -> stay on CPU
+        self.device_note: str | None = None     # human-readable note shown in the app
 
     # -- loading -------------------------------------------------------------
     @classmethod
@@ -196,11 +224,9 @@ class ModelBundle:
                        m: torch.Tensor | None = None, c: torch.Tensor | None = None,
                        device: str | torch.device = "cpu") -> dict[str, np.ndarray]:
         model = self.model.eval()
-        _dev_s = str(device)
-        if getattr(self, "_bound_device", None) != _dev_s:
-            # move weights once per device: on DirectML every .to() call costs ~1.5 ms
-            model = model.to(device)
-            self._bound_device = _dev_s
+        want = str(device)
+        if self._disabled_device is not None and self._disabled_device == want:
+            want = "cpu"  # this device was reset earlier in this process — stay on CPU
         B = img.shape[0]
         if geo is None:
             geo = torch.zeros(B, self.geo_dim)
@@ -208,8 +234,32 @@ class ModelBundle:
             m = torch.ones(B)
         if c is None:
             c = torch.ones(B)
-        with torch.no_grad():
-            out = model(img.to(device), geo.to(device), m.to(device), c.to(device))
+
+        def _run(where: str):
+            lock = _DML_LOCK if torch.device(where).type == "privateuseone" else contextlib.nullcontext()
+            with torch.no_grad(), lock:
+                return model(img.to(where), geo.to(where), m.to(where), c.to(where))
+
+        try:
+            if self._bound_device != want:
+                # move weights once per device: on DirectML every .to() call costs ~1.5 ms
+                lock = _DML_LOCK if torch.device(want).type == "privateuseone" else contextlib.nullcontext()
+                with lock:
+                    model = model.to(want)
+                self._bound_device = want
+            out = _run(want)
+        except RuntimeError as e:
+            if not is_device_reset(e) or torch.device(want).type == "cpu":
+                raise
+            # The GPU device was suspended/reset. Drop the (possibly half-moved) module, rebuild
+            # it from the fp32 state on the CPU and keep serving instead of crashing the page.
+            self._disabled_device = want
+            self.device_note = (f"{want} was reset by the GPU driver — running on CPU. "
+                                "Restart the app to get the GPU back.")
+            self._model = None
+            model = self.model.eval()
+            self._bound_device = "cpu"
+            out = _run("cpu")
         res = {"logits": out["logits"].float().cpu().numpy()}
         for k in ("w_geo", "w_rgb", "s_rgb", "s_geo"):
             if k in out:

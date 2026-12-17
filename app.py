@@ -183,6 +183,8 @@ with tab_predict:
         else:
             with st.spinner("Running…"):
                 out = core.predict(bundle, img, condition=cond, device=device)
+            if getattr(bundle, "device_note", None):
+                st.warning(f"⚠️ {bundle.device_note}")
 
             ok = "" if img_true is None else (" ✅ correct" if out["pred"] == img_true else
                                               f" ❌ true: {CLASSES[img_true]}")

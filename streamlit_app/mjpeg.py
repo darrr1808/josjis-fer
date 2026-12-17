@@ -92,13 +92,28 @@ class LiveWorker:
                 if frame is None:
                     time.sleep(0.02)
                     continue
-                out, status, box = live.analyze(self.bundle, frame, self.extractor, self.device,
-                                                condition=self.condition, crop=self.crop)
-                ms = (time.perf_counter() - t0) * 1000.0
                 now = time.time()
                 self._ts.append(now)
                 fps = ((len(self._ts) - 1) / (self._ts[-1] - self._ts[0])
                        if len(self._ts) > 1 and self._ts[-1] > self._ts[0] else 0.0)
+                dev_txt = ("CPU fallback (GPU reset)" if getattr(self.bundle, "device_note", None)
+                           else self.dev_label)
+                try:
+                    out, status, box = live.analyze(self.bundle, frame, self.extractor, self.device,
+                                                    condition=self.condition, crop=self.crop)
+                except Exception as e:  # noqa: BLE001 - never kill the stream on a GPU/driver error
+                    msg = f"{type(e).__name__}: {e}"
+                    ann = live.annotate(frame, hud=f"error | fps {fps:.1f} | {dev_txt}")
+                    stats = {"status": "error", "hint": msg, "label": "—", "confidence": 0.0,
+                             "fps": fps, "ms": 0.0, "w_geo": 0.0, "m": 0.0, "c": 0.0,
+                             "s_rgb": 0.0, "s_geo": 0.0, "device": dev_txt}
+                    ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(ann, cv2.COLOR_RGB2BGR),
+                                           [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
+                    if ok:
+                        self._publish(jpg.tobytes(), stats)
+                    time.sleep(0.25)
+                    continue
+                ms = (time.perf_counter() - t0) * 1000.0
 
                 if out is None:
                     hint = ""
@@ -108,11 +123,11 @@ class LiveWorker:
                         if float(fr.mean()) < 2.0 and float(fr.std()) < 1.5:
                             hint = ("Camera is returning BLACK frames — press Fn+F10 (ASUS camera "
                                     "kill switch), open a privacy shutter, or close the app holding it.")
-                    hud = f"{status} | fps {fps:.1f} | {ms:.0f} ms | {self.dev_label}"
+                    hud = f"{status} | fps {fps:.1f} | {ms:.0f} ms | {dev_txt}"
                     ann = live.annotate(frame, hud=hud)
                     stats = {"status": status, "hint": hint, "label": "—", "confidence": 0.0,
                              "fps": fps, "ms": ms, "w_geo": 0.0, "m": 0.0, "c": 0.0,
-                             "s_rgb": 0.0, "s_geo": 0.0, "device": self.dev_label}
+                             "s_rgb": 0.0, "s_geo": 0.0, "device": dev_txt}
                 else:
                     probs = np.asarray(out["probs"], dtype="float64")
                     if self.smooth:
@@ -126,14 +141,14 @@ class LiveWorker:
                     conf = float(probs[pred])
                     disp = dict(out)
                     disp.update(label=label, confidence=conf, probs=probs)
-                    hud = f"fps {fps:.1f} | {ms:.0f} ms | {self.dev_label}"
+                    hud = f"fps {fps:.1f} | {ms:.0f} ms | {dev_txt}"
                     ann = live.annotate(frame, disp, box, hud=hud, probs=probs,
                                         classes=self.bundle.class_names)
                     stats = {"status": "ok", "hint": "", "label": label, "confidence": conf,
                              "fps": fps, "ms": ms, "w_geo": float(out.get("w_geo", 0.0)),
                              "m": float(out.get("m", 0.0)), "c": float(out.get("c", 0.0)),
                              "s_rgb": float(out.get("s_rgb", 0.0)),
-                             "s_geo": float(out.get("s_geo", 0.0)), "device": self.dev_label}
+                             "s_geo": float(out.get("s_geo", 0.0)), "device": dev_txt}
 
                 ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(ann, cv2.COLOR_RGB2BGR),
                                        [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
