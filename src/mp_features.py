@@ -172,6 +172,40 @@ class MediaPipeExtractor:
                    det_conf=float(max(score, self.min_conf)))
         return out
 
+    def detect_box(self, rgb: np.ndarray, min_score: float = 0.5):
+        """BlazeFace short-range bbox in ORIGINAL image coords -> (x0, y0, x1, y1, score).
+
+        Runs on the same padded/upscaled image the extractor feeds the models and maps
+        the box back through the padding and (optional) 256x256 upscale. Used by the
+        live-camera pipeline to crop a face out of a webcam frame before the model sees
+        it (RAF-DB images are already aligned 100x100 crops). Returns None when no face
+        is found or the best score is below min_score.
+        """
+        h, w = rgb.shape[:2]
+        pad = int(round(self.pad_frac * max(h, w)))
+        img = self.prep(rgb)
+        H, W = img.shape[:2]
+        mpimg = self.mp.Image(image_format=self.mp.ImageFormat.SRGB, data=img)
+        det = self.detector.detect(mpimg)
+        if not det.detections:
+            return None
+        best = max(det.detections, key=lambda d: float(d.categories[0].score))
+        score = float(best.categories[0].score)
+        if score < min_score:
+            return None
+        bb = best.bounding_box
+        sx = (w + 2 * pad) / float(W)
+        sy = (h + 2 * pad) / float(H)
+        x0 = bb.origin_x * sx - pad
+        y0 = bb.origin_y * sy - pad
+        x1 = x0 + bb.width * sx
+        y1 = y0 + bb.height * sy
+        x0, y0 = max(0.0, x0), max(0.0, y0)
+        x1, y1 = min(float(w), x1), min(float(h), y1)
+        if x1 - x0 < 4 or y1 - y0 < 4:
+            return None
+        return (x0, y0, x1, y1, score)
+
     def close(self):
         self.landmarker.close()
         self.detector.close()

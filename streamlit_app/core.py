@@ -76,28 +76,27 @@ def get_extractor():
 
 # ------------------------------------------------------------------------- device
 @st.cache_data(show_spinner=False)
+def device_profiles() -> list[dict]:
+    """All usable devices (CUDA / ROCm / DirectML / MPS / CPU) in preference order."""
+    from src import runtime
+    return [p.as_dict() for p in runtime.available_devices()]
+
+
+@st.cache_data(show_spinner=False)
+def auto_device() -> dict:
+    """The profile 'auto' resolves to on this machine."""
+    from src import runtime
+    return runtime.resolve("auto").as_dict()
+
+
 def gpu_available() -> bool:
-    try:
-        import torch_directml
-        return torch_directml.device_count() > 0
-    except Exception:  # noqa: BLE001
-        return False
-
-
-@st.cache_resource(max_entries=1, show_spinner=False)
-def _dml_device():
-    import torch_directml
-    names = [torch_directml.device_name(i).replace("\x00", "").strip()
-             for i in range(torch_directml.device_count())]
-    idx = next((i for i, n in enumerate(names) if "6700S" in n), 0)
-    return torch_directml.device(idx), names[idx]
+    return any(p["key"] != "cpu" for p in device_profiles())
 
 
 def device_for(kind: str):
-    """kind: 'cpu' | 'dml' -> object accepted by ModelBundle.predict_*"""
-    if kind == "dml" and gpu_available():
-        return _dml_device()[0]
-    return "cpu"
+    """Preference key ('auto' | 'cpu' | 'cuda:0' | 'rocm:0' | 'dml:0' | ...) -> torch device."""
+    from src import runtime
+    return runtime.torch_device_for(kind or "cpu")
 
 
 # -------------------------------------------------------------------------- data

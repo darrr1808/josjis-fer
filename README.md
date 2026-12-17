@@ -45,6 +45,7 @@ uv pip install --python .venv/Scripts/python.exe -r requirements-app.txt
 | tab | what it does |
 |---|---|
 | Predict | upload an image or draw a random RAF-DB test face, pick a condition (clean, γ 0.4/2.5/3.5, eyes/mouth occluded); shows label, confidence, probability bars, gate weight `w_geo`, detector confidence, stream scores `s_rgb`/`s_geo`, raw logits and the 66-D geometry vector |
+| Live | live-ish camera: webcam, or RAF-DB test images cycling (no camera needed). Each frame: BlazeFace crop → MediaPipe geometry → model → annotated frame with label, `w_geo`, class bars and an fps/latency HUD; condition simulator and EMA smoothing on/off |
 | Stress sweep | the same face through all 6 conditions — thumbnails and a table |
 | Batch benchmark | a checkpoint over 100 / 500 / all 3,068 test images; Acc, Macro-F1, ECE pre/post temperature scaling, NLL, Brier next to the stored eval, plus a confusion matrix |
 | Side-by-side | one image through all 7 in-repo checkpoints (sequential, cache cleared between models) with a consensus row |
@@ -53,6 +54,30 @@ uv pip install --python .venv/Scripts/python.exe -r requirements-app.txt
 The dataset-backed tabs need RAF-DB at `paths.dataset_root` in
 [`configs/base.yaml`](configs/base.yaml); the app says so instead of crashing when it is missing.
 **The RAF-DB dataset is not redistributed here.**
+
+## Compute device selection
+
+The sidebar **Compute** box (and `src/runtime.py`) picks a device automatically:
+
+| ladder | detected by | label |
+|---|---|---|
+| 1 | `torch.cuda` + `torch.version.hip` | **ROCm (HIP) → AMD Radeon …** |
+| 2 | `torch.cuda` + `torch.version.cuda` | **CUDA → NVIDIA RTX …** |
+| 3 | `torch_directml` adapters (discrete first) | **DirectML → RX 6700S / RTX / Arc …** |
+| 4 | `torch.backends.mps` | Apple GPU |
+| 5 | fallback | **CPU (8 threads)** |
+
+Integrated adapters (Intel UHD/Iris, "Radeon(TM) Graphics") are listed but never auto-picked —
+a 12 M-parameter 100×100 CNN is usually faster on the CPU than through DirectML on an iGPU.
+Every entry can be forced manually from the same dropdown. `python -m src.runtime` prints a
+profile table for the current machine:
+
+```
+dml:0 | AMD Radeon RX 6700S · DirectML | discrete
+dml:1 | AMD Radeon(TM) Graphics · DirectML | integrated
+cpu   | CPU (8 threads) | cpu
+auto  -> dml:0   AMD Radeon RX 6700S · DirectML
+```
 
 ## Using a bundle from Python
 

@@ -6,6 +6,7 @@
 
 Tabs
   1. Predict           single image -> prediction, class probabilities, gate values, geometry
+  1b. Live             live-ish camera: webcam / video / test images -> face crop -> model -> fps HUD
   2. Stress sweep      same image through the 6 test conditions (lighting + occlusion)
   3. Batch benchmark   run a checkpoint over 100 / 500 / all 3,068 test images and compare
                        with the stored seed-42 eval.json
@@ -28,7 +29,9 @@ if str(ROOT) not in sys.path:
 st.set_page_config(page_title="UG-DSF · Facial Expression Test Server", page_icon="🙂",
                    layout="wide", initial_sidebar_state="expanded")
 
-from streamlit_app import core  # noqa: E402
+from streamlit_app import core, live  # noqa: E402
+import io as _io  # noqa: E402
+import time as _time  # noqa: E402
 
 CLASSES = core.registry()["class_names"]
 
@@ -72,18 +75,101 @@ with st.sidebar:
                f"{meta['bundle']['format']})")
 
     st.divider()
-    dev_opts = ["CPU"] + (["GPU (DirectML)"] if core.gpu_available() else [])
-    dev_choice = st.radio("Compute", dev_opts, index=0, horizontal=True,
-                          help="CPU is plenty for one image; GPU helps the batch tab.")
-    device = "dml" if dev_choice.startswith("GPU") else "cpu"
-    if core.gpu_available():
-        st.caption("DirectML adapter: " + core._dml_device()[1])
+    _profs = core.device_profiles()
+    _auto = core.auto_device()
+    _opts = ["auto"] + [p["key"] for p in _profs]
+
+    def _dev_label(k: str) -> str:
+        if k == "auto":
+            return f"Auto → {_auto['label']}"
+        p = next(x for x in _profs if x["key"] == k)
+        return p["label"] + ("" if p["kind"] in ("discrete", "cpu") else f" · {p['kind']}")
+
+    _prev_dev = st.session_state.get("device_key", "auto")
+    if _prev_dev not in _opts:
+        _prev_dev = "auto"
+    device = st.selectbox("Compute", _opts, index=_opts.index(_prev_dev),
+                          format_func=_dev_label,
+                          help="Auto: CUDA/ROCm GPU → discrete DirectML GPU → CPU. "
+                               "Integrated GPUs are listed but not auto-picked.")
+    st.session_state["device_key"] = device
+    dev_label = _auto["label"] if device == "auto" else _dev_label(device)
 
     st.divider()
     st.caption("Checkpoint = one seed-42 export from `weights/`. "
                "Other seeds live on GitHub Releases.")
 
 bundle = core.get_bundle(mid)
+
+# ============================================================================== live
+@st.fragment(run_every=0.15)
+def _live_tick(mid: str, device_key: str, dev_label: str, cond: str, crop: bool, smooth: bool):
+    """One camera tick: read -> face crop -> model -> annotated frame + stats."""
+    src = st.session_state.get("live_src")
+    if src is None:
+        st.info("Press **Start live** to open the source.")
+        return
+    bundle = core.get_bundle(mid)
+    frame = src.read()
+    if frame is None:
+        st.warning(f"No frame from {src.describe()} — is the camera in use by another app?")
+        return
+    extractor = core.get_extractor() if bundle.uses_geo else None
+    out, status, box = live.analyze(bundle, frame, extractor, core.device_for(device_key),
+                                    condition=cond, crop=crop)
+    now = _time.time()
+    ts = st.session_state.setdefault("live_ts", [])
+    ts.append(now)
+    del ts[:-40]
+    fps = (len(ts) - 1) / (ts[-1] - ts[0]) if len(ts) > 1 and ts[-1] > ts[0] else 0.0
+
+    if out is None:
+        st.image(live.annotate(frame, hud=f"{status} | fps {fps:.1f} | {dev_label}"),
+                 width=360 if frame.shape[1] == live.TARGET_SIZE else "stretch")
+        hint = {
+            "no-face": "No face found in the frame (BlazeFace). Move closer / add light, "
+                       "or turn off **Auto face crop** to feed the whole frame.",
+            "no-extractor": "Auto face crop needs a geometric model (E5, E3, E1_darkaug, …) — "
+                            "pick one in the sidebar, or turn off Auto face crop.",
+        }.get(status, status)
+        st.caption(f"⛔ {hint}")
+        return
+
+    probs = np.asarray(out["probs"], dtype="float64")
+    if smooth:
+        prev = st.session_state.get("live_ema")
+        if prev is not None and getattr(prev, "shape", None) == probs.shape:
+            probs = 0.65 * prev + 0.35 * probs
+        st.session_state["live_ema"] = probs
+    else:
+        st.session_state.pop("live_ema", None)
+
+    pred = int(probs.argmax())
+    label = bundle.class_names[pred]
+    conf = float(probs[pred])
+    disp = dict(out)
+    disp.update(label=label, confidence=conf, probs=probs)
+
+    hud = f"fps {fps:.1f} | {out['ms']:.0f} ms | {dev_label}"
+    ann = live.annotate(frame, disp, box, hud=hud, probs=probs, classes=bundle.class_names)
+    import cv2 as _cv2
+    _ok, _jpg = _cv2.imencode(".jpg", _cv2.cvtColor(ann, _cv2.COLOR_RGB2BGR),
+                              [int(_cv2.IMWRITE_JPEG_QUALITY), 82])
+    jbytes = _jpg.tobytes()
+    st.image(jbytes, width=360 if frame.shape[1] == live.TARGET_SIZE else "stretch")
+
+    top = np.argsort(probs)[::-1][:3]
+    runner = "  ·  ".join(f"{bundle.class_names[i]} {probs[i] * 100:.0f}%" for i in top[1:])
+    st.markdown(f"**{label} · {conf * 100:.1f}%**   ·   {runner}   ·   {fps:.1f} fps · {out['ms']:.0f} ms")
+    if bundle.uses_geo:
+        st.caption(f"w_geo **{out.get('w_geo', float('nan')):.3f}** · face {'yes' if out['m'] > 0.5 else 'no'}"
+                   f" (c **{out['c']:.2f}**) · s_rgb **{out.get('s_rgb', float('nan')):.2f}** · "
+                   f"s_geo **{out.get('s_geo', float('nan')):.2f}**")
+
+    st.download_button("💾 Save this frame", jbytes,
+                       file_name=f"ugdsf_live_{_time.strftime('%Y%m%d_%H%M%S')}.jpg",
+                       mime="image/jpeg", key=f"live_dl_{int(now // 2)}")
+
 
 # ============================================================================= header
 st.header("Facial expression recognition — test server")
@@ -94,8 +180,9 @@ img = st.session_state.get("img")
 img_src = st.session_state.get("img_src", "")
 img_true = st.session_state.get("img_true")
 
-tab_predict, tab_stress, tab_batch, tab_side, tab_models = st.tabs(
-    ["🔍 Predict", "🌗 Stress sweep", "📊 Batch benchmark", "⚖️ Side-by-side", "📋 Models"])
+tab_predict, tab_live, tab_stress, tab_batch, tab_side, tab_models = st.tabs(
+    ["🔍 Predict", "📷 Live", "🌗 Stress sweep", "📊 Batch benchmark", "⚖️ Side-by-side",
+     "📋 Models"])
 
 # ============================================================================ 1. PREDICT
 with tab_predict:
@@ -181,6 +268,69 @@ with tab_predict:
                                            "ratio (scaled)": np.round(out["geo_vector"][52:], 3)},
                                           index=GEO_NAMES)
                     st.dataframe(ratios, width="content")
+
+# ============================================================================== LIVE
+with tab_live:
+    st.caption("Live-ish camera mode: every frame goes BlazeFace face crop → MediaPipe geometry → "
+               "model → calibrated softmax, on the compute device selected in the sidebar. "
+               "Flip **Start live** off to stop.")
+    src_opts = ["Webcam 0", "Webcam 1"] + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
+    _prev_src = st.session_state.get("live_src_name", src_opts[0])
+    if _prev_src not in src_opts:
+        _prev_src = src_opts[0]
+    src_name = st.radio("Source", src_opts, index=src_opts.index(_prev_src), horizontal=True,
+                        key="live_src_sel")
+    c1, c2, c3 = st.columns([1.4, 1, 1])
+    cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
+                             format_func=core.COND_LABELS.get, key="live_cond")
+    crop_on = c2.toggle("Auto crop", value=True, key="live_crop",
+                        help="BlazeFace box → square crop (30% margin) → 100×100. Needed for webcam "
+                             "frames; RAF-DB images are already aligned.")
+    smooth_on = c3.toggle("Smooth", value=True, key="live_smooth",
+                          help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
+                               "does not flicker frame to frame.")
+    run = st.toggle("▶️ Start live", key="live_on")
+
+    _is_cam = src_name.startswith("Webcam")
+    _want = ("cam", int(src_name.split()[-1])) if _is_cam else ("images", None)
+    _have = st.session_state.get("live_src_spec")
+    if run and (st.session_state.get("live_src") is None or _have != _want):
+        old = st.session_state.pop("live_src", None)
+        if old is not None:
+            old.release()
+        try:
+            if _is_cam:
+                st.session_state["live_src"] = live.FrameSource("cam", int(_want[1]))
+            else:
+                df = core.test_table()
+                rng = np.random.default_rng(7)
+                pick = rng.choice(len(df), size=min(64, len(df)), replace=False)
+                paths = [df.iloc[int(i)]["path"] for i in pick]
+                st.session_state["live_src"] = live.FrameSource("images", images=paths)
+            st.session_state["live_src_spec"] = _want
+        except Exception as e:  # noqa: BLE001
+            st.error(f"Could not open {src_name}: {e}")
+            st.session_state["live_src"] = None
+        st.session_state["live_ema"] = None
+        st.session_state["live_ts"] = []
+
+    if not run:
+        old = st.session_state.pop("live_src", None)
+        if old is not None:
+            old.release()
+        st.session_state.pop("live_src_spec", None)
+        st.info("Pick a source, then flip **▶️ Start live**. "
+                "No camera? Use **Test images (RAF-DB)** to cycle real test faces.")
+    else:
+        _src = st.session_state.get("live_src")
+        if _src is None:
+            st.error(f"Source '{src_name}' is not available (camera busy or missing).")
+        elif not _src.is_open:
+            st.error(f"Source '{src_name}' is not available (camera busy or missing).")
+        else:
+            st.caption(f"Running on **{dev_label}** · source: {_src.describe()} · condition: "
+                       f"{core.COND_LABELS.get(cond_live, cond_live)}")
+            _live_tick(mid, device, dev_label, cond_live, crop_on, smooth_on)
 
 # ============================================================================ 2. STRESS
 with tab_stress:
