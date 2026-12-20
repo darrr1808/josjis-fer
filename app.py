@@ -86,8 +86,10 @@ labels = {m["id"]: f"{m['id']} · {m['name']}" for m in models}
 with st.sidebar:
     st.title("UG-DSF")
     st.caption("Facial expression recognition · test server")
-    prev_id = st.session_state.get("model_id", "E5")
-    mid = st.selectbox("Checkpoint", ids, index=order.get(prev_id, order.get("E5", 0)),
+    _auto = core.auto_device()
+    _default_id = "E1" if _auto.get("kind", "") == "cpu" and "E1" in ids else "E5"
+    prev_id = st.session_state.get("model_id", _default_id)
+    mid = st.selectbox("Checkpoint", ids, index=order.get(prev_id, order.get(_default_id, 0)),
                        format_func=lambda i: labels[i])
     st.session_state["model_id"] = mid
     meta = core.model_meta(mid)
@@ -100,7 +102,6 @@ with st.sidebar:
 
     st.divider()
     _profs = core.device_profiles()
-    _auto = core.auto_device()
     _opts = ["auto"] + [p["key"] for p in _profs]
 
     def _dev_label(k: str) -> str:
@@ -118,6 +119,8 @@ with st.sidebar:
                                "DirectML GPU (iGPU) → CPU.")
     st.session_state["device_key"] = device
     dev_label = _auto["label"] if device == "auto" else _dev_label(device)
+    if _auto.get("kind") == "cpu":
+        st.caption("CPU-only deployment: the fastest checkpoint (E1 · ResNet-18, RGB-only, ~24 ms/img on 8 threads vs ~53 ms for E5) is preselected.")
 
     st.divider()
     st.caption("Checkpoint = one seed-42 export from `weights/`. "
