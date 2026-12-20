@@ -5,9 +5,8 @@ Pick the best torch device for the current machine in a fixed ladder:
     1. CUDA      torch.cuda + torch.version.cuda          -> "NVIDIA RTX ... · CUDA"
     2. ROCm      torch.cuda + torch.version.hip           -> "AMD Radeon ... · ROCm (HIP)"
     3. DirectML  torch_directml adapters (any DX12 GPU: AMD / NVIDIA / Intel)
-                 discrete adapters are preferred; integrated ones are listed but
-                 NOT auto-selected (a 12 M-param 100x100 CNN usually runs faster on
-                 the CPU than through DirectML on an iGPU)
+                 discrete adapters first, then integrated ones (measured ~38 ms/img
+                 on the iGPU vs ~60 ms on the CPU), CPU only as the last resort
     4. MPS       Apple Silicon
     5. CPU       always available (torch threads = physical cores)
 
@@ -153,12 +152,17 @@ def resolve(preference: str = "auto") -> DeviceProfile:
             for p in profs:
                 if p.key.split(":")[0] == key:
                     return p
-    # auto ladder: real CUDA/ROCm GPU -> discrete DirectML -> MPS -> CPU
+    # auto ladder: CUDA/ROCm GPU -> discrete DirectML -> integrated DirectML -> MPS -> CPU.
+    # An integrated DirectML adapter still beats the CPU on this CNN (measured 38 vs 60 ms/img),
+    # so it is preferred over CPU when no discrete GPU is present (e.g. a laptop in Eco mode).
     for p in profs:
         if p.key.startswith(("rocm:", "cuda:")):
             return p
     for p in profs:
         if p.key.startswith("dml:") and p.kind != "integrated":
+            return p
+    for p in profs:
+        if p.key.startswith("dml:"):
             return p
     for p in profs:
         if p.key == "mps":

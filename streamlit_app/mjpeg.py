@@ -23,10 +23,19 @@ JPEG_QUALITY = 82
 
 
 class LiveWorker:
-    """One frame pump: source -> analyze -> annotate -> JPEG (latest frame kept in memory)."""
+    """Two-stage frame pump: stage A (CPU) and stage B (GPU) run in parallel threads.
+
+    Stage A: camera/video read -> BlazeFace face crop -> MediaPipe geometry -> tensor transform
+             (~25 ms of CPU on the demo laptop)
+    Stage B: model forward (DirectML/CUDA/CPU) -> softmax -> annotate -> JPEG  (~15 ms)
+
+    They meet at a one-slot mailbox: if stage B is slower, the oldest pending frame is
+    overwritten so the stream always shows the newest frame instead of building a queue.
+    Overlapping the two stages is what keeps the 30 fps cap reachable on the RX 6700S.
+    """
 
     def __init__(self, bundle, src, extractor=None, device="cpu", dev_label="", condition="clean",
-                 crop=True, smooth=True, fps_limit=30.0):
+                 crop=True, smooth=True, fps_limit=30.0, idle_timeout=90.0):
         self.bundle = bundle
         self.src = src
         self.extractor = extractor
@@ -36,10 +45,15 @@ class LiveWorker:
         self.crop = bool(crop)
         self.smooth = bool(smooth)
         self.fps_limit = float(fps_limit)
+        self.idle_timeout = float(idle_timeout)   # 0 = never exit on idleness (public tunnel mode)
 
         self._stop = threading.Event()
         self._cond = threading.Condition()
+        self._slot_ready = threading.Condition()
         self._thread: threading.Thread | None = None
+        self._cap_thread: threading.Thread | None = None
+        self._slot: tuple | None = None          # (seq, prep, status, box, frame, t_capture)
+        self._seq = 0
         self._ema: np.ndarray | None = None
         self._ts: deque[float] = deque(maxlen=40)
 
@@ -55,16 +69,21 @@ class LiveWorker:
 
     # -- lifecycle ------------------------------------------------------------
     def start(self) -> "LiveWorker":
-        self._thread = threading.Thread(target=self._loop, name="josjis-live", daemon=True)
+        self._cap_thread = threading.Thread(target=self._capture, name="josjis-live-cap", daemon=True)
+        self._thread = threading.Thread(target=self._loop, name="josjis-live-inf", daemon=True)
+        self._cap_thread.start()
         self._thread.start()
         return self
 
     def stop(self) -> None:
         self._stop.set()
+        with self._slot_ready:
+            self._slot_ready.notify_all()
         with self._cond:
             self._cond.notify_all()
-        if self._thread is not None:
-            self._thread.join(timeout=3.0)
+        for t in (self._thread, self._cap_thread):
+            if t is not None:
+                t.join(timeout=3.0)
         try:
             self.src.release()
         except Exception:  # noqa: BLE001
@@ -72,9 +91,33 @@ class LiveWorker:
 
     @property
     def running(self) -> bool:
-        return not self._stop.is_set() and self._thread is not None and self._thread.is_alive()
+        return (not self._stop.is_set() and self._thread is not None
+                and self._thread.is_alive())
 
-    # -- loop -----------------------------------------------------------------
+    # -- stage A: capture + CPU preprocessing ----------------------------------
+    def _capture(self) -> None:
+        try:
+            while not self._stop.is_set():
+                if self.idle_timeout > 0 and time.time() - self.last_client > self.idle_timeout:
+                    break  # nobody watching any more
+                frame = self.src.read()
+                if frame is None:
+                    time.sleep(0.02)
+                    continue
+                t_cap = time.perf_counter()
+                prep, status, box = live.prepare_frame(
+                    self.bundle, frame, self.extractor, crop=self.crop, condition=self.condition)
+                with self._slot_ready:
+                    self._seq += 1
+                    self._slot = (self._seq, prep, status, box, frame, t_cap)
+                    self._slot_ready.notify_all()
+        except Exception as e:  # noqa: BLE001 - surface the error instead of dying quietly
+            with self._cond:
+                self.stats = dict(self.stats, status="error", hint=f"{type(e).__name__}: {e}")
+                self._cond.notify_all()
+            self._stop.set()
+
+    # -- stage B: inference + rendering ----------------------------------------
     def _publish(self, jpg: bytes, stats: dict) -> None:
         with self._cond:
             self.frame_jpg = jpg
@@ -82,40 +125,32 @@ class LiveWorker:
             self.stats = stats
             self._cond.notify_all()
 
+    @staticmethod
+    def _blank_stats(fps: float, dev_txt: str, ms: float = 0.0) -> dict:
+        return {"status": "ok", "hint": "", "label": "—", "confidence": 0.0, "fps": fps,
+                "ms": ms, "w_geo": 0.0, "m": 0.0, "c": 0.0, "s_rgb": 0.0, "s_geo": 0.0,
+                "device": dev_txt}
+
     def _loop(self) -> None:
         try:
+            last_seq = 0
             while not self._stop.is_set():
-                if time.time() - self.last_client > 90.0:  # nobody watching any more
-                    break
-                t0 = time.perf_counter()
-                frame = self.src.read()
-                if frame is None:
-                    time.sleep(0.02)
-                    continue
+                with self._slot_ready:
+                    while not self._stop.is_set() and (self._slot is None or self._slot[0] == last_seq):
+                        self._slot_ready.wait(timeout=0.2)
+                    if self._stop.is_set():
+                        break
+                    seq, prep, status, box, frame, t_cap = self._slot
+                last_seq = seq
+
                 now = time.time()
                 self._ts.append(now)
                 fps = ((len(self._ts) - 1) / (self._ts[-1] - self._ts[0])
                        if len(self._ts) > 1 and self._ts[-1] > self._ts[0] else 0.0)
                 dev_txt = ("CPU fallback (GPU reset)" if getattr(self.bundle, "device_note", None)
                            else self.dev_label)
-                try:
-                    out, status, box = live.analyze(self.bundle, frame, self.extractor, self.device,
-                                                    condition=self.condition, crop=self.crop)
-                except Exception as e:  # noqa: BLE001 - never kill the stream on a GPU/driver error
-                    msg = f"{type(e).__name__}: {e}"
-                    ann = live.annotate(frame, hud=f"error | fps {fps:.1f} | {dev_txt}")
-                    stats = {"status": "error", "hint": msg, "label": "—", "confidence": 0.0,
-                             "fps": fps, "ms": 0.0, "w_geo": 0.0, "m": 0.0, "c": 0.0,
-                             "s_rgb": 0.0, "s_geo": 0.0, "device": dev_txt}
-                    ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(ann, cv2.COLOR_RGB2BGR),
-                                           [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
-                    if ok:
-                        self._publish(jpg.tobytes(), stats)
-                    time.sleep(0.25)
-                    continue
-                ms = (time.perf_counter() - t0) * 1000.0
 
-                if out is None:
+                if prep is None:
                     hint = ""
                     if status == "no-face":
                         hint = "No face found in the frame (BlazeFace) — move closer / add light."
@@ -123,12 +158,23 @@ class LiveWorker:
                         if float(fr.mean()) < 2.0 and float(fr.std()) < 1.5:
                             hint = ("Camera is returning BLACK frames — press Fn+F10 (ASUS camera "
                                     "kill switch), open a privacy shutter, or close the app holding it.")
-                    hud = f"{status} | fps {fps:.1f} | {ms:.0f} ms | {dev_txt}"
+                    hud = f"{status} | fps {fps:.1f} | {dev_txt}"
                     ann = live.annotate(frame, hud=hud)
-                    stats = {"status": status, "hint": hint, "label": "—", "confidence": 0.0,
-                             "fps": fps, "ms": ms, "w_geo": 0.0, "m": 0.0, "c": 0.0,
-                             "s_rgb": 0.0, "s_geo": 0.0, "device": dev_txt}
+                    stats = dict(self._blank_stats(fps, dev_txt), status=status, hint=hint, label="—")
                 else:
+                    try:
+                        out = self.bundle.infer_prepared(prep, device=self.device)
+                    except Exception as e:  # noqa: BLE001 - never kill the stream on a GPU/driver error
+                        ann = live.annotate(frame, hud=f"error | fps {fps:.1f} | {dev_txt}")
+                        stats = dict(self._blank_stats(fps, dev_txt), status="error",
+                                     hint=f"{type(e).__name__}: {e}")
+                        ok, jpg = cv2.imencode(".jpg", cv2.cvtColor(ann, cv2.COLOR_RGB2BGR),
+                                               [int(cv2.IMWRITE_JPEG_QUALITY), JPEG_QUALITY])
+                        if ok:
+                            self._publish(jpg.tobytes(), stats)
+                        time.sleep(0.25)
+                        continue
+                    ms = (time.perf_counter() - t_cap) * 1000.0   # capture -> annotated frame
                     probs = np.asarray(out["probs"], dtype="float64")
                     if self.smooth:
                         if self._ema is not None and self._ema.shape == probs.shape:
@@ -155,7 +201,7 @@ class LiveWorker:
                 if ok:
                     self._publish(jpg.tobytes(), stats)
 
-                dt = time.perf_counter() - t0
+                dt = time.perf_counter() - t_cap
                 lim = 1.0 / max(1.0, self.fps_limit)
                 if dt < lim and not self._stop.is_set():
                     time.sleep(lim - dt)
@@ -247,9 +293,11 @@ class LiveServer:
 
 
 def launch(bundle, src, extractor=None, device="cpu", dev_label="", condition="clean",
-           crop=True, smooth=True, fps_limit=30.0) -> tuple[LiveWorker, LiveServer]:
+           crop=True, smooth=True, fps_limit=30.0, port: int = 0,
+           idle_timeout: float = 90.0) -> tuple[LiveWorker, LiveServer]:
     """Start the frame pump and its HTTP server; returns (worker, server)."""
     worker = LiveWorker(bundle, src, extractor, device, dev_label, condition=condition,
-                        crop=crop, smooth=smooth, fps_limit=fps_limit).start()
-    server = LiveServer(worker).start()
+                        crop=crop, smooth=smooth, fps_limit=fps_limit,
+                        idle_timeout=idle_timeout).start()
+    server = LiveServer(worker, port=port).start()
     return worker, server

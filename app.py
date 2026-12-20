@@ -36,6 +36,29 @@ import time as _time  # noqa: E402
 
 CLASSES = core.registry()["class_names"]
 
+# --- public / tunnel mode (all optional, local defaults unchanged) ------------
+# LIVE_PORT=8765             fixed MJPEG port so a second tunnel can point at it
+# LIVE_STREAM_BASE=https://  public base URL of that stream (default: http://127.0.0.1:<port>)
+# LIVE_FPS=30                frame-rate cap of the live worker
+# LIVE_DEFAULT_SOURCE="Test images (RAF-DB)"   preselect a source in the Live tab
+import os as _os
+import threading as _threading
+
+LIVE_STREAM_BASE = _os.environ.get("LIVE_STREAM_BASE", "").rstrip("/")
+LIVE_PORT = int(_os.environ.get("LIVE_PORT", "0") or 0)
+LIVE_FPS = float(_os.environ.get("LIVE_FPS", "30") or 30)
+LIVE_DEFAULT_SOURCE = _os.environ.get("LIVE_DEFAULT_SOURCE", "").strip()
+
+
+@st.cache_resource
+def _live_hub() -> dict:
+    """One live worker per app process (shared by all browser sessions)."""
+    return {"lock": _threading.Lock(), "worker": None, "server": None, "port": None}
+
+
+def _stream_base(port: int) -> str:
+    return LIVE_STREAM_BASE or f"http://127.0.0.1:{port}"
+
 
 def pct(v: float | None, nd: int = 2) -> str:
     return "—" if v is None else f"{v * 100:.{nd}f}"
@@ -91,8 +114,8 @@ with st.sidebar:
         _prev_dev = "auto"
     device = st.selectbox("Compute", _opts, index=_opts.index(_prev_dev),
                           format_func=_dev_label,
-                          help="Auto: CUDA/ROCm GPU → discrete DirectML GPU → CPU. "
-                               "Integrated GPUs are listed but not auto-picked.")
+                          help="Auto: CUDA/ROCm GPU → discrete DirectML GPU → integrated "
+                               "DirectML GPU (iGPU) → CPU.")
     st.session_state["device_key"] = device
     dev_label = _auto["label"] if device == "auto" else _dev_label(device)
 
@@ -104,15 +127,16 @@ bundle = core.get_bundle(mid)
 
 # ============================================================================== live
 def _live_html(port: int) -> str:
+    base = _stream_base(port)
     return f"""<!doctype html><html><body style="margin:0;background:transparent;font-family:system-ui,sans-serif">
-<img id="v" src="http://127.0.0.1:{port}/stream" style="width:100%;max-width:560px;border-radius:10px;display:block;background:#111"/>
+<img id="v" src="{base}/stream" style="width:100%;max-width:560px;border-radius:10px;display:block;background:#111"/>
 <div id="s" style="font-size:13px;color:#9aa0a6;padding:6px 2px 0">connecting…</div>
 <div id="h" style="font-size:13px;color:#e8a33d;padding:2px 0 0"></div>
 <script>
-const P = {port};
+const BASE = '{base}';
 async function tick() {{
   try {{
-    const r = await fetch('http://127.0.0.1:' + P + '/stats');
+    const r = await fetch(BASE + '/stats');
     const j = await r.json();
     const S = document.getElementById('s'), H = document.getElementById('h');
     if (j.status === 'ok') {{
@@ -122,7 +146,7 @@ async function tick() {{
       S.textContent = j.status + ' · fps ' + j.fps.toFixed(1) + ' · ' + j.ms.toFixed(0) + ' ms';
       H.textContent = j.hint || '';
     }}
-  }} catch (e) {{ /* server closed */ }}
+  }} catch (e) {{ /* server closed or tunnel down */ }}
 }}
 setInterval(tick, 250); tick();
 </script></body></html>"""
@@ -232,13 +256,15 @@ with tab_predict:
 with tab_live:
     st.caption("Live camera: every frame goes BlazeFace face crop → MediaPipe geometry → model → "
                "calibrated softmax → annotated JPEG, on the compute device selected in the sidebar. "
-               "A local worker thread serves the stream as smooth MJPEG (no per-frame Streamlit rerun); "
-               "press **Stop** to end it.")
+               "A two-thread worker (CPU prep || GPU inference) serves smooth MJPEG; press **Stop** to end it.")
+    _hub = _live_hub()
     _cams = core.camera_list()
     src_opts = list(_cams) + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
     if not src_opts:
         src_opts = ["(no camera found)"]
     _prev_src = st.session_state.get("live_src_name")
+    if _prev_src not in src_opts and LIVE_DEFAULT_SOURCE in src_opts:
+        _prev_src = LIVE_DEFAULT_SOURCE
     _src_idx = src_opts.index(_prev_src) if _prev_src in src_opts else 0
     _csrc, _cref = st.columns([6, 1])
     src_name = _csrc.selectbox("Camera / source", src_opts, index=_src_idx, key="live_src_sel",
@@ -257,13 +283,17 @@ with tab_live:
                           help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
                                "does not flicker frame to frame.")
 
-    _worker = st.session_state.get("live_worker")
-    _alive = bool(_worker is not None and _worker.running)
-    if _worker is not None and not _alive and st.session_state.get("live_port") is not None:
-        _srv = st.session_state.pop("live_server", None)
-        if _srv is not None:
-            _srv.stop()
-        st.session_state.pop("live_port", None)
+    _w = _hub.get("worker")
+    _alive = bool(_w is not None and _w.running)
+
+    def _live_stop() -> None:
+        with _hub["lock"]:
+            _hw, _hs = _hub.get("worker"), _hub.get("server")
+            if _hw is not None:
+                _hw.stop()
+            if _hs is not None:
+                _hs.stop()
+            _hub.update(worker=None, server=None, port=None)
 
     b1, b2 = st.columns([1, 2.4])
     if not _alive:
@@ -280,34 +310,35 @@ with tab_live:
                 if not _src.is_open:
                     raise RuntimeError("device did not open (camera busy or missing)")
                 _bun = core.get_bundle(mid)
-                _w, _srv = mjpeg.launch(
-                    _bun, _src, core.get_extractor() if _bun.uses_geo else None,
-                    core.device_for(device), dev_label, condition=cond_live,
-                    crop=crop_on, smooth=smooth_on)
-                st.session_state.update(live_worker=_w, live_server=_srv, live_port=_srv.port,
-                                        live_src_name=src_name)
+                with _hub["lock"]:
+                    _ow, _os = _hub.get("worker"), _hub.get("server")
+                    if _ow is not None:
+                        _ow.stop()
+                    if _os is not None:
+                        _os.stop()
+                    _wnew, _srv = mjpeg.launch(
+                        _bun, _src, core.get_extractor() if _bun.uses_geo else None,
+                        core.device_for(device), dev_label, condition=cond_live,
+                        crop=crop_on, smooth=smooth_on, fps_limit=LIVE_FPS,
+                        port=LIVE_PORT, idle_timeout=(0 if LIVE_STREAM_BASE else 90))
+                    _hub.update(worker=_wnew, server=_srv, port=_srv.port)
+                st.session_state["live_src_name"] = src_name
             except Exception as e:  # noqa: BLE001
                 st.error(f"Could not start {src_name}: {e}")
             st.rerun()
     else:
         if b1.button("⏹ Stop", key="live_stop"):
-            _w = st.session_state.pop("live_worker", None)
-            _srv = st.session_state.pop("live_server", None)
-            if _w is not None:
-                _w.stop()
-            if _srv is not None:
-                _srv.stop()
-            st.session_state.pop("live_port", None)
+            _live_stop()
             st.rerun()
 
     if _alive:
-        _port = int(st.session_state["live_port"])
-        _w = st.session_state["live_worker"]
+        _port = int(_hub["port"])
+        _w = _hub["worker"]
         st.caption(f"Streaming **{_w.src.describe()}** · condition **{core.COND_LABELS.get(cond_live, cond_live)}** "
-                   f"· **{dev_label}** · worker thread at 127.0.0.1:{_port}")
+                   f"· **{dev_label}** · {_stream_base(_port)}")
         components.html(_live_html(_port), height=520)
-        st.markdown(f"[Open the raw stream in a new tab](http://127.0.0.1:{_port}/stream) · "
-                    f"[stats JSON](http://127.0.0.1:{_port}/stats)")
+        st.markdown(f"[Open the raw stream in a new tab]({_stream_base(_port)}/stream) · "
+                    f"[stats JSON]({_stream_base(_port)}/stats)")
     else:
         _hint = ("No camera device was found — start Camo Studio (or plug a webcam), press ↻ and pick it. "
                  if not _cams else "")

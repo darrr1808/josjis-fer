@@ -158,28 +158,44 @@ def crop_face(rgb: np.ndarray, box: Sequence[float], margin: float = CROP_MARGIN
     return cv2.resize(patch, (size, size), interpolation=cv2.INTER_AREA), (xa, ya, xb, yb)
 
 
-def analyze(bundle, rgb: np.ndarray, extractor=None, device="cpu", condition: str = "clean",
-            crop: bool = True, min_face_score: float = 0.5) -> tuple[dict | None, str, tuple | None]:
-    """One RGB frame -> (prediction dict | None, status, face box in frame coords).
+def prepare_frame(bundle, rgb: np.ndarray, extractor=None, crop: bool = True,
+                  condition: str = "clean", min_face_score: float = 0.5):
+    """CPU half of analyze(): face crop -> preprocessing -> MediaPipe geometry.
 
-    status: 'ok' | 'no-face' | 'no-extractor'.  With crop=True a non-100x100 frame is
-    cropped to the BlazeFace box (square, 30% margin), resized to 100x100 and then fed
-    through exactly the same path as an aligned RAF-DB image.
+    Returns ``(prep | None, status, box)`` where prep is the dict from
+    ``ModelBundle.prepare_image``. With crop=True a non-100x100 frame is cropped to the
+    BlazeFace box (square, 30% margin), resized to 100x100 and fed through the same path as
+    an aligned RAF-DB image. The crop step is skipped when no extractor is available
+    (RGB-only models load no face detector).
     """
     if rgb is None:
         return None, "no-frame", None
     aligned = (rgb.shape[0] == TARGET_SIZE and rgb.shape[1] == TARGET_SIZE)
     box = None
     img = rgb
-    t0 = time.perf_counter()
-    if crop and not aligned:
-        if extractor is None or not hasattr(extractor, "detect_box"):
-            return None, "no-extractor", None
+    if crop and not aligned and extractor is not None and hasattr(extractor, "detect_box"):
         det = extractor.detect_box(rgb, min_score=min_face_score)
         if det is None:
             return None, "no-face", None
         img, box = crop_face(rgb, det)
-    out = bundle.predict_image(img, extractor=extractor, condition=condition, device=device)
+    prep = bundle.prepare_image(img, extractor=extractor, condition=condition)
+    return prep, "ok", box
+
+
+def analyze(bundle, rgb: np.ndarray, extractor=None, device="cpu", condition: str = "clean",
+            crop: bool = True, min_face_score: float = 0.5) -> tuple[dict | None, str, tuple | None]:
+    """One RGB frame -> (prediction dict | None, status, face box in frame coords).
+
+    status: 'ok' | 'no-face' | 'no-frame'.  With crop=True a non-100x100 frame is
+    cropped to the BlazeFace box (square, 30% margin), resized to 100x100 and then fed
+    through exactly the same path as an aligned RAF-DB image.
+    """
+    t0 = time.perf_counter()
+    prep, status, box = prepare_frame(bundle, rgb, extractor, crop=crop, condition=condition,
+                                      min_face_score=min_face_score)
+    if prep is None:
+        return None, status, box
+    out = bundle.infer_prepared(prep, device=device)
     out["ms"] = (time.perf_counter() - t0) * 1000.0
     return out, "ok", box
 

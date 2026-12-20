@@ -63,14 +63,14 @@ The sidebar **Compute** box (and `src/runtime.py`) picks a device automatically:
 |---|---|---|
 | 1 | `torch.cuda` + `torch.version.hip` | **ROCm (HIP) → AMD Radeon …** |
 | 2 | `torch.cuda` + `torch.version.cuda` | **CUDA → NVIDIA RTX …** |
-| 3 | `torch_directml` adapters (discrete first) | **DirectML → RX 6700S / RTX / Arc …** |
+| 3 | `torch_directml` adapters (discrete first, then integrated) | **DirectML → RX 6700S / RTX / Arc / iGPU …** |
 | 4 | `torch.backends.mps` | Apple GPU |
 | 5 | fallback | **CPU (8 threads)** |
 
-Integrated adapters (Intel UHD/Iris, "Radeon(TM) Graphics") are listed but never auto-picked —
-a 12 M-parameter 100×100 CNN is usually faster on the CPU than through DirectML on an iGPU.
-Every entry can be forced manually from the same dropdown. `python -m src.runtime` prints a
-profile table for the current machine:
+Auto order is **CUDA / ROCm → discrete DirectML → integrated DirectML → MPS → CPU**: an iGPU is
+never picked while a discrete GPU is present, but it beats the CPU when the dGPU is gone (laptop
+in Eco mode) — DirectML on the Radeon iGPU measured ~38 ms/img vs ~60 ms on the CPU for E5.
+Every device can be forced from the dropdown. `python -m src.runtime` prints the table:
 
 ```
 dml:0 | AMD Radeon RX 6700S · DirectML | discrete
@@ -107,6 +107,41 @@ MediaPipe geometry alone costs ~21 ms of CPU per frame, which is why the gated m
 CPU-bound while the GPU sits near idle (the CNN is only ~5–14 ms of work per image).
 `scripts/bench_backends.py` regenerates the table on any machine (it probes CUDA / ROCm /
 DirectML / MPS / CPU automatically).
+
+## Share it publicly (live demo link)
+
+`scripts/share_app.py` opens two Cloudflare quick tunnels — one for the app, one for the MJPEG
+stream — and starts Streamlit with the right environment:
+
+```bash
+.venv/Scripts/python.exe scripts/share_app.py                     # prints PUBLIC APP + PUBLIC STREAM URLs
+.venv/Scripts/python.exe scripts/share_app.py --fps 20            # lower fps for a slow uplink
+.venv/Scripts/python.exe scripts/share_app.py --no-stream         # app only (live video stays local)
+```
+
+Manual equivalent (the env vars are all optional; local defaults stay `http://127.0.0.1:<port>`):
+
+```bash
+cloudflared tunnel --url http://localhost:8505    # -> https://<app>.trycloudflare.com
+cloudflared tunnel --url http://localhost:8765    # -> https://<stream>.trycloudflare.com
+LIVE_PORT=8765 LIVE_STREAM_BASE=https://<stream>.trycloudflare.com \
+LIVE_DEFAULT_SOURCE="Test images (RAF-DB)" \
+.venv/Scripts/python.exe -m streamlit run app.py --server.port 8505
+```
+
+| env var | meaning |
+|---|---|
+| `LIVE_PORT` | fixed MJPEG worker port (so the second tunnel can point at it) |
+| `LIVE_STREAM_BASE` | public base URL the browser should use for `/stream` and `/stats` |
+| `LIVE_FPS` | live frame-rate cap (default 30) |
+| `LIVE_DEFAULT_SOURCE` | source preselected in the Live tab, e.g. `Test images (RAF-DB)` |
+
+Quick-tunnel URLs change on every run; a permanent name needs a free Cloudflare account
+(`cloudflared login` → named tunnel). The tunnels only reach the app while this script runs.
+
+The live worker is two-stage: a CPU thread (camera → BlazeFace crop → MediaPipe → tensor) and a
+GPU thread (model → softmax → annotate → JPEG) overlap through a one-slot mailbox, so the 30 fps
+cap is reachable again (~31-32 fps measured on DirectML; single-thread was ~25 fps).
 
 ## Using a bundle from Python
 

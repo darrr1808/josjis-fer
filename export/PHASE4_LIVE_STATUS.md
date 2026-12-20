@@ -68,3 +68,26 @@ bytes straight to the browser) — that is UI overhead, not the model. The stand
   E5 on RX 6700S: forward 14.3 ms, predict 36.9 ms, live loop 42.5 ms (27 img/s); CPU: 36.7 / 60.1 / 66.5 (17 img/s);
   E1 on RX 6700S: 5.5 / 7.4 ms (134 img/s); MediaPipe geometry alone 21.3 ms CPU.
   iGPU (`dml:1`) is almost as fast as the dGPU for this tiny CNN (DirectML dispatch-bound) — the ladder still prefers the discrete GPU.
+
+
+## Fourth pass — public demo (tunnels) + pipelined live worker (2026-12-20)
+
+- `src/inference.py`: `predict_image` split into `prepare_image` (CPU: condition → transform → MediaPipe)
+  and `infer_prepared` (GPU forward + softmax dict); `predict_image` = both. `streamlit_app/live.py`
+  gained `prepare_frame()` and `analyze()` now composes the two.
+- `streamlit_app/mjpeg.py`: `LiveWorker` is now two threads — capture+preprocess || infer+annotate —
+  meeting at a one-slot mailbox (drop-oldest). Measured on the Radeon iGPU via DirectML: **32-34 fps**
+  (was 25 fps single-thread on the dGPU), 46-55 ms end-to-end latency; CPU-only ~18 fps.
+  `launch(port=..., idle_timeout=...)`; `idle_timeout=0` in tunnel mode.
+- `app.py`: one shared live worker per process (`st.cache_resource` hub, replaces session_state),
+  env vars `LIVE_PORT`, `LIVE_STREAM_BASE`, `LIVE_FPS`, `LIVE_DEFAULT_SOURCE`; `_live_html` and the
+  raw link use the env base instead of hardcoded 127.0.0.1.
+- `src/runtime.py`: auto ladder is CUDA/ROCm → discrete DirectML → **integrated DirectML** → MPS → CPU.
+- `scripts/share_app.py`: one-command public demo (2 cloudflared quick tunnels + Streamlit env).
+- Verified 2026-12-20: public app URL 200 through Cloudflare; Live tab streamed via the public stream
+  tunnel, iframe 340x340 painting, stats `Neutral · 43.3% | fps 31.3 · 56 ms`, 2.36 MB pulled over the
+  tunnel in 4 s (~4.7 Mbps, uplink measured 34 Mbps).
+- NOTE (hardware): during testing the RX 6700S went `CM_PROB_PHANTOM` in PnP (DirectML device-reset
+  cascade) — auto now falls back to the Radeon(TM) Graphics iGPU via DirectML and still hits ~32 fps;
+  a reboot (or Armoury Crate GPU-mode toggle) restores the dGPU. `smoke_test.py` dml_device check
+  expects "6700S" in the adapter name and fails while the dGPU is phantom.

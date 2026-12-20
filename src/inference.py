@@ -266,9 +266,12 @@ class ModelBundle:
                 res[k] = out[k].float().cpu().numpy()
         return res
 
-    def predict_image(self, rgb: np.ndarray, extractor=None, condition: str = "clean",
-                      device: str | torch.device = "cpu", temperature: float | None = None) -> dict:
-        """One RGB uint8 image (H, W, 3) -> probs, label, gate values and extras."""
+    def prepare_image(self, rgb: np.ndarray, extractor=None, condition: str = "clean") -> dict:
+        """CPU half of inference: condition -> transform -> MediaPipe geometry features.
+
+        Returns a dict consumed by ``infer_prepared``. Splitting the two halves lets the live
+        worker overlap the CPU pipeline (camera / MediaPipe) with the GPU forward pass.
+        """
         img = apply_condition(rgb, condition) if condition and condition != "clean" else rgb
         if self._tf is None:
             self._tf = build_eval_transform(self.image_size)
@@ -281,8 +284,13 @@ class ModelBundle:
             g, mm, cc, mp_out = extract_geo(img, extractor, self.scaler)
         else:
             g, mm, cc = np.zeros(self.geo_dim, np.float32), 1.0, 1.0
+        return {"x": x, "g": g, "m": mm, "c": cc, "mp": mp_out}
 
-        res = self.predict_tensor(x, torch.from_numpy(g)[None], torch.tensor([mm]),
+    def infer_prepared(self, prep: dict, device: str | torch.device = "cpu",
+                       temperature: float | None = None) -> dict:
+        """GPU half: run the model on a prepared sample and build the prediction dict."""
+        g, mm, cc = prep["g"], prep["m"], prep["c"]
+        res = self.predict_tensor(prep["x"], torch.from_numpy(g)[None], torch.tensor([mm]),
                                   torch.tensor([cc]), device)
         logits = res["logits"][0]
         T_ = float(temperature if temperature is not None else self.temperature)
@@ -304,6 +312,12 @@ class ModelBundle:
         for k in ("w_geo", "w_rgb", "s_rgb", "s_geo"):
             if k in res:
                 out[k] = float(res[k][0])
-        if mp_out is not None:
-            out["mp"] = mp_out
+        if prep.get("mp") is not None:
+            out["mp"] = prep["mp"]
         return out
+
+    def predict_image(self, rgb: np.ndarray, extractor=None, condition: str = "clean",
+                      device: str | torch.device = "cpu", temperature: float | None = None) -> dict:
+        """One RGB uint8 image (H, W, 3) -> probs, label, gate values and extras."""
+        prep = self.prepare_image(rgb, extractor=extractor, condition=condition)
+        return self.infer_prepared(prep, device=device, temperature=temperature)
