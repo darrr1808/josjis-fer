@@ -110,6 +110,9 @@ DirectML / MPS / CPU automatically).
 
 ## Share it publicly (live demo link)
 
+> **Cloud deploys (Linux, CPU-only):** Streamlit Community Cloud and Hugging Face Spaces
+> instructions, the `Dockerfile` and cloud env vars live in [`DEPLOY.md`](DEPLOY.md).
+
 `scripts/share_app.py` opens two Cloudflare quick tunnels — one for the app, one for the MJPEG
 stream — and starts Streamlit with the right environment:
 

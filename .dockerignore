@@ -1,0 +1,38 @@
+# --- local env / VCS ---------------------------------------------------------
+.venv/
+venv/
+.git/
+.gitignore
+.gitattributes
+.kiro/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.mypy_cache/
+
+# --- local runtime / generated ----------------------------------------------
+cache/
+runtime/
+logs/
+*.log
+*.tmp
+
+# --- docs, paper exports, notebooks (not needed at runtime) ------------------
+docs/
+export/
+notebooks/
+*.ipynb
+reports/figures/
+
+# --- large media / training checkpoints --------------------------------------
+# Keep weights/ (seed-42 bundles), assets/, configs/, models.json, splits/ and the
+# runs/ metadata (eval.json, config.yaml, ...); only raw media and *.pt weights go.
+*.mp4
+*.avi
+*.mov
+*.mkv
+runs/*/*.pt
+ckpt.pt
+best.pt
+.DS_Store
+Thumbs.db

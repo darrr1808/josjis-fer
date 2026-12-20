@@ -14,6 +14,7 @@ from __future__ import annotations
 
 import io
 import json
+import os
 import time
 from pathlib import Path
 
@@ -109,7 +110,14 @@ def device_for(kind: str):
 # -------------------------------------------------------------------------- data
 def _paths() -> dict:
     cfg = yaml.safe_load((ROOT / "configs" / "base.yaml").read_text(encoding="utf-8"))
-    return cfg["paths"]
+    p = cfg["paths"]
+    # Cloud / alternate dataset location: JOSJIS_DATASET_ROOT replaces paths.dataset_root when
+    # set (e.g. JOSJIS_DATASET_ROOT=/nonexistent simulates a dataset-less deployment). Unset
+    # keeps the config value unchanged.
+    override = os.environ.get("JOSJIS_DATASET_ROOT", "").strip()
+    if override:
+        p["dataset_root"] = override
+    return p
 
 
 @st.cache_data(show_spinner=False)

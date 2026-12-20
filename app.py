@@ -30,7 +30,7 @@ st.set_page_config(page_title="UG-DSF · Facial Expression Test Server", page_ic
                    layout="wide", initial_sidebar_state="expanded")
 
 import streamlit.components.v1 as components  # noqa: E402
-from streamlit_app import core, live, mjpeg  # noqa: E402
+from streamlit_app import core, live, mjpeg, webrtc_live  # noqa: E402
 import io as _io  # noqa: E402
 import time as _time  # noqa: E402
 
@@ -259,91 +259,124 @@ with tab_live:
                "A two-thread worker (CPU prep || GPU inference) serves smooth MJPEG; press **Stop** to end it.")
     _hub = _live_hub()
     _cams = core.camera_list()
-    src_opts = list(_cams) + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
-    if not src_opts:
-        src_opts = ["(no camera found)"]
-    _prev_src = st.session_state.get("live_src_name")
-    if _prev_src not in src_opts and LIVE_DEFAULT_SOURCE in src_opts:
-        _prev_src = LIVE_DEFAULT_SOURCE
-    _src_idx = src_opts.index(_prev_src) if _prev_src in src_opts else 0
-    _csrc, _cref = st.columns([6, 1])
-    src_name = _csrc.selectbox("Camera / source", src_opts, index=_src_idx, key="live_src_sel",
-                               help="Windows camera devices by name — virtual cameras (Camo Studio, OBS, "
-                                    "phone link) appear here too. 'Test images (RAF-DB)' runs without a camera.")
-    if _cref.button("↻", key="live_rescan", help="Rescan cameras (start Camo Studio first, then rescan)"):
-        core.camera_list.clear()
-        st.rerun()
-    c1, c2, c3 = st.columns([1.4, 1, 1])
-    cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
-                             format_func=core.COND_LABELS.get, key="live_cond")
-    crop_on = c2.toggle("Auto crop", value=True, key="live_crop",
-                        help="BlazeFace box → square crop (30% margin) → 100×100. Needed for webcam "
-                             "frames; RAF-DB images are already aligned.")
-    smooth_on = c3.toggle("Smooth", value=True, key="live_smooth",
-                          help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
-                               "does not flicker frame to frame.")
-
-    _w = _hub.get("worker")
-    _alive = bool(_w is not None and _w.running)
-
-    def _live_stop() -> None:
-        with _hub["lock"]:
-            _hw, _hs = _hub.get("worker"), _hub.get("server")
-            if _hw is not None:
-                _hw.stop()
-            if _hs is not None:
-                _hs.stop()
-            _hub.update(worker=None, server=None, port=None)
-
-    b1, b2 = st.columns([1, 2.4])
-    if not _alive:
-        if b1.button("▶️ Start live", key="live_start", type="primary"):
-            _is_cam = src_name in _cams
+    # Cloud mode: no server camera (Linux / headless) and no RAF-DB images on disk.
+    _cloud = (not _cams) and (not core.dataset_ready())
+    if _cloud:
+        st.caption("This deployment has no server camera and no RAF-DB test images — live mode "
+                   "uses the **viewer's browser camera** when `streamlit-webrtc` is installed, "
+                   f"processed on **{dev_label}**.")
+        c1, c2, c3 = st.columns([1.4, 1, 1])
+        cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
+                                 format_func=core.COND_LABELS.get, key="live_cond")
+        crop_on = c2.toggle("Auto crop", value=True, key="live_crop",
+                            help="BlazeFace box → square crop (30% margin) → 100×100. Needed for "
+                                 "webcam frames; RAF-DB images are already aligned.")
+        smooth_on = c3.toggle("Smooth", value=True, key="live_smooth",
+                              help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
+                                   "does not flicker frame to frame.")
+        if webrtc_live.available():
+            st.info("Allow camera access in your browser when prompted. Frames are processed on "
+                    "this server's CPU; audio is not used.")
             try:
-                if _is_cam:
-                    _src = live.FrameSource("cam", _cams.index(src_name), name=src_name)
-                else:
-                    df = core.test_table()
-                    rng = np.random.default_rng(7)
-                    pick = rng.choice(len(df), size=min(64, len(df)), replace=False)
-                    _src = live.FrameSource("images", images=[df.iloc[int(i)]["path"] for i in pick])
-                if not _src.is_open:
-                    raise RuntimeError("device did not open (camera busy or missing)")
+                import streamlit_webrtc as _sw
                 _bun = core.get_bundle(mid)
-                with _hub["lock"]:
-                    _ow, _os = _hub.get("worker"), _hub.get("server")
-                    if _ow is not None:
-                        _ow.stop()
-                    if _os is not None:
-                        _os.stop()
-                    _wnew, _srv = mjpeg.launch(
-                        _bun, _src, core.get_extractor() if _bun.uses_geo else None,
-                        core.device_for(device), dev_label, condition=cond_live,
-                        crop=crop_on, smooth=smooth_on, fps_limit=LIVE_FPS,
-                        port=LIVE_PORT, idle_timeout=(0 if LIVE_STREAM_BASE else 90))
-                    _hub.update(worker=_wnew, server=_srv, port=_srv.port)
-                st.session_state["live_src_name"] = src_name
+                _sw.webrtc_streamer(
+                    key="cloud_live",
+                    **webrtc_live.streamer_kwargs(
+                        _bun, core.get_extractor() if _bun.uses_geo else None,
+                        core.device_for(device), dev_label, cond_live, crop_on, smooth_on))
             except Exception as e:  # noqa: BLE001
-                st.error(f"Could not start {src_name}: {e}")
-            st.rerun()
+                st.error(f"Browser-camera live mode failed: {e}")
+        else:
+            st.info("This server has no camera and no RAF-DB images. Use the Predict tab to "
+                    "upload a face photo, or add streamlit-webrtc to requirements for "
+                    "browser-camera live mode.")
     else:
-        if b1.button("⏹ Stop", key="live_stop"):
-            _live_stop()
+        src_opts = list(_cams) + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
+        if not src_opts:
+            src_opts = ["(no camera found)"]
+        _prev_src = st.session_state.get("live_src_name")
+        if _prev_src not in src_opts and LIVE_DEFAULT_SOURCE in src_opts:
+            _prev_src = LIVE_DEFAULT_SOURCE
+        _src_idx = src_opts.index(_prev_src) if _prev_src in src_opts else 0
+        _csrc, _cref = st.columns([6, 1])
+        src_name = _csrc.selectbox("Camera / source", src_opts, index=_src_idx, key="live_src_sel",
+                                   help="Windows camera devices by name — virtual cameras (Camo Studio, OBS, "
+                                        "phone link) appear here too. 'Test images (RAF-DB)' runs without a camera.")
+        if _cref.button("↻", key="live_rescan", help="Rescan cameras (start Camo Studio first, then rescan)"):
+            core.camera_list.clear()
             st.rerun()
+        c1, c2, c3 = st.columns([1.4, 1, 1])
+        cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
+                                 format_func=core.COND_LABELS.get, key="live_cond")
+        crop_on = c2.toggle("Auto crop", value=True, key="live_crop",
+                            help="BlazeFace box → square crop (30% margin) → 100×100. Needed for webcam "
+                                 "frames; RAF-DB images are already aligned.")
+        smooth_on = c3.toggle("Smooth", value=True, key="live_smooth",
+                              help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
+                                   "does not flicker frame to frame.")
 
-    if _alive:
-        _port = int(_hub["port"])
-        _w = _hub["worker"]
-        st.caption(f"Streaming **{_w.src.describe()}** · condition **{core.COND_LABELS.get(cond_live, cond_live)}** "
-                   f"· **{dev_label}** · {_stream_base(_port)}")
-        components.html(_live_html(_port), height=520)
-        st.markdown(f"[Open the raw stream in a new tab]({_stream_base(_port)}/stream) · "
-                    f"[stats JSON]({_stream_base(_port)}/stats)")
-    else:
-        _hint = ("No camera device was found — start Camo Studio (or plug a webcam), press ↻ and pick it. "
-                 if not _cams else "")
-        st.info(_hint + "Pick a source, then press **▶️ Start live**. "
-                "A phone webcam (Camo Studio) shows up as its own device in the list — press ↻ after starting it.")
+        _w = _hub.get("worker")
+        _alive = bool(_w is not None and _w.running)
+
+        def _live_stop() -> None:
+            with _hub["lock"]:
+                _hw, _hs = _hub.get("worker"), _hub.get("server")
+                if _hw is not None:
+                    _hw.stop()
+                if _hs is not None:
+                    _hs.stop()
+                _hub.update(worker=None, server=None, port=None)
+
+        b1, b2 = st.columns([1, 2.4])
+        if not _alive:
+            if b1.button("▶️ Start live", key="live_start", type="primary"):
+                _is_cam = src_name in _cams
+                try:
+                    if _is_cam:
+                        _src = live.FrameSource("cam", _cams.index(src_name), name=src_name)
+                    else:
+                        df = core.test_table()
+                        rng = np.random.default_rng(7)
+                        pick = rng.choice(len(df), size=min(64, len(df)), replace=False)
+                        _src = live.FrameSource("images", images=[df.iloc[int(i)]["path"] for i in pick])
+                    if not _src.is_open:
+                        raise RuntimeError("device did not open (camera busy or missing)")
+                    _bun = core.get_bundle(mid)
+                    with _hub["lock"]:
+                        _ow, _os = _hub.get("worker"), _hub.get("server")
+                        if _ow is not None:
+                            _ow.stop()
+                        if _os is not None:
+                            _os.stop()
+                        _wnew, _srv = mjpeg.launch(
+                            _bun, _src, core.get_extractor() if _bun.uses_geo else None,
+                            core.device_for(device), dev_label, condition=cond_live,
+                            crop=crop_on, smooth=smooth_on, fps_limit=LIVE_FPS,
+                            port=LIVE_PORT, idle_timeout=(0 if LIVE_STREAM_BASE else 90))
+                        _hub.update(worker=_wnew, server=_srv, port=_srv.port)
+                    st.session_state["live_src_name"] = src_name
+                except Exception as e:  # noqa: BLE001
+                    st.error(f"Could not start {src_name}: {e}")
+                st.rerun()
+        else:
+            if b1.button("⏹ Stop", key="live_stop"):
+                _live_stop()
+                st.rerun()
+
+        if _alive:
+            _port = int(_hub["port"])
+            _w = _hub["worker"]
+            st.caption(f"Streaming **{_w.src.describe()}** · condition **{core.COND_LABELS.get(cond_live, cond_live)}** "
+                       f"· **{dev_label}** · {_stream_base(_port)}")
+            components.html(_live_html(_port), height=520)
+            st.markdown(f"[Open the raw stream in a new tab]({_stream_base(_port)}/stream) · "
+                        f"[stats JSON]({_stream_base(_port)}/stats)")
+        else:
+            _hint = ("No camera device was found — start Camo Studio (or plug a webcam), press ↻ and pick it. "
+                     if not _cams else "")
+            st.info(_hint + "Pick a source, then press **▶️ Start live**. "
+                    "A phone webcam (Camo Studio) shows up as its own device in the list — press ↻ after starting it.")
 
 # ============================================================================ 2. STRESS
 with tab_stress:
