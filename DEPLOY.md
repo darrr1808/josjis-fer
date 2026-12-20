@@ -5,25 +5,34 @@ The same repo runs three ways:
 | Where | Python | Compute backend | Notes |
 |---|---|---|---|
 | Local Windows | 3.10 in `.venv` | DirectML GPU (or CPU) | full feature set, live MJPEG worker |
-| Streamlit Community Cloud | **3.12** (pick in Advanced settings; 3.10 is past EOL) | CPU (`torch==2.4.1+cpu`) | free tier, no RAF-DB, no server camera |
-| Hugging Face Spaces (Docker) | 3.10 (`Dockerfile`) | CPU | **paid plan required for Docker Spaces** — optional fallback |
+| Streamlit Community Cloud | **3.14** (the 2026 default; 3.12 also resolves) | CPU (`torch==2.16.0+cpu`) | free tier, no RAF-DB, no server camera |
+| Hugging Face Spaces (Docker) | 3.14 (`Dockerfile`) | CPU | **paid plan required for Docker Spaces** — optional fallback |
 
 `requirements.txt` is a single cross-platform file: PEP 508 environment markers install
-`torch-directml` / `torch` (GPU world) + `opencv-python` + `pygrabber` on Windows, and
-`torch==2.4.1+cpu` / `torchvision==0.19.1+cpu` (from `--extra-index-url
-https://download.pytorch.org/whl/cpu`) + `opencv-python-headless` on Linux. Everything
-else is pinned identically. `requirements-app.txt` is legacy (its packages are already in
-`requirements.txt`).
+`torch-directml` / `torch` 2.4.1 (GPU world, Windows) + `opencv-python` + `pygrabber` on
+Windows, and `torch==2.16.0+cpu` / `torchvision==0.29.1+cpu` (from `--extra-index-url
+https://download.pytorch.org/whl/cpu`) + `opencv-python-headless` on Linux. Linux needs the
+newer torch pair because Streamlit Cloud runs **Python 3.14 (cp314)** and `torch==2.4.1+cpu`
+ships no cp314 wheel; for the same reason `numpy`, `scipy` and `tqdm` use Linux ranges
+(`numpy>=2.3.2,<3`, `scipy>=1.16.1,<2`, `tqdm>=4.66.5` — the PyTorch CPU index mirrors tqdm
+only up to 4.66.5, so uv's first-index resolver rejects `tqdm==4.70.1`). Windows keeps the
+exact pins. Everything else is pinned identically. `requirements-app.txt` is legacy (its
+packages are already in `requirements.txt`).
+
+`packages.txt` (repo root, one Debian package per line) is read by Streamlit Cloud and
+installs the shared libs OpenCV/MediaPipe need at import time on the slim cloud image:
+`libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 libxcb1 libgomp1`.
 
 ## a) Streamlit Community Cloud
 
 1. Go to <https://share.streamlit.io> → **Create app** → **Deploy a public app from GitHub**.
 2. Repo `darrr1808/josjis-fer`, branch `main`, Main file path `app.py`.
-3. Advanced settings → **Python 3.12** (the default in 2026; only Python versions still getting
-   security updates are offered, so 3.10 is gone — `torch==2.4.1+cpu` / `torchvision==0.19.1+cpu`
-   have cp312 wheels, and `mediapipe` is allowed to resolve a 3.12-compatible build on Linux) → **Deploy**.
-4. Cloud only reads `requirements.txt` (or `uv.lock`/`Pipfile`/`environment.yml`/`pyproject.toml`)
-   from the entrypoint folder / repo root — this repo has exactly one, so nothing else to do.
+3. Leave **Python 3.14** (the current default) in Advanced settings → **Deploy**. 3.12 works
+   too if you prefer selecting it (`pip install --dry-run -r requirements.txt` resolves on
+   both 3.12 and 3.14); 3.10 is no longer offered and `torch==2.16.0+cpu` has no cp310 wheels.
+4. Cloud reads `requirements.txt` (or `uv.lock`/`Pipfile`/`environment.yml`/`pyproject.toml`)
+   from the entrypoint folder / repo root and `packages.txt` from the repo root — both are in
+   place, so nothing else to do.
 
 No extra configuration is needed: the model bundles in `weights/` (seed-42, ~167 MB total)
 and `assets/` are in the repo, and RAF-DB is **not** in the repo, so the app starts in
@@ -63,7 +72,7 @@ Notes:
 > (PRO ~US$9/mo); free personal accounts only get Static + ZeroGPU Gradio Spaces. Streamlit
 > Community Cloud above is the free path. The Dockerfile is still useful for any Docker host.
 
-The repo ships a `Dockerfile` (`python:3.10-slim`, port **7860**) and a `.dockerignore`
+The repo ships a `Dockerfile` (`python:3.14-slim`, port **7860**) and a `.dockerignore`
 that keeps `.venv`, `.git`, `cache/`, `runtime/`, `docs/`, `export/`, `*.mp4` and
 `runs/*/*.pt` out of the image while keeping `weights/`, `assets/`, `configs/`,
 `models.json`, `splits/` and the `runs/` metadata.

@@ -2,9 +2,11 @@
 # Cloud and Hugging Face Spaces Docker). PEP 508 environment markers pick the right wheels:
 #   Windows (sys_platform == "win32"): torch-directml (DirectML GPU, pins torch 2.4.1 /
 #       torchvision 0.19.1), opencv-python (GUI build), pygrabber (DirectShow camera names).
-#   Linux (sys_platform == "linux"): CPU-only torch 2.4.1+cpu / torchvision 0.19.1+cpu from
+#   Linux (sys_platform == "linux"): CPU-only torch 2.16.0+cpu / torchvision 0.29.1+cpu from
 #       the PyTorch CPU wheel index below, opencv-python-headless (no GUI deps).
-#   Everything else (mediapipe, numpy, pandas, ...) is pinned identically for all platforms.
+#       Streamlit Community Cloud runs Linux + Python 3.14 (cp314); torch 2.4.1+cpu has no
+#       cp314 wheels, so Linux uses a newer torch/torchvision pair and cp314-capable
+#       lower bounds for numpy / scipy. Everything else is pinned identically.
 # Windows local:  uv pip install --python .venv\Scripts\python.exe --prerelease=allow -r requirements.txt
 # Cloud / Docker: pip install -r requirements.txt
 --extra-index-url https://download.pytorch.org/whl/cpu
@@ -13,24 +15,28 @@
 torch-directml==0.2.5.dev240914 ; sys_platform == "win32"   # pins torch==2.4.1, torchvision==0.19.1
 torch==2.4.1 ; sys_platform == "win32"
 torchvision==0.19.1 ; sys_platform == "win32"
-torch==2.4.1+cpu ; sys_platform == "linux"
-torchvision==0.19.1+cpu ; sys_platform == "linux"
+torch==2.16.0+cpu ; sys_platform == "linux"
+torchvision==0.29.1+cpu ; sys_platform == "linux"
 
-# --- vision / data / training stack (all platforms) -------------------------
+# --- vision / data / training stack -----------------------------------------
 mediapipe==1.2.3 ; sys_platform == "win32"
 mediapipe>=1.2.3,<2 ; sys_platform != "win32"
 opencv-python==5.1.0.95 ; sys_platform == "win32"
 opencv-python-headless ; sys_platform != "win32"
-numpy==2.2.6
+numpy==2.2.6 ; sys_platform == "win32"
+numpy>=2.3.2,<3 ; sys_platform != "win32"   # 2.2.6 ships no cp314 wheel (pip would build from source)
 pandas==2.3.3
 pyarrow==25.0.1
 scikit-learn==1.7.2
-scipy==1.15.3
+scipy==1.15.3 ; sys_platform == "win32"
+scipy>=1.16.1,<2 ; sys_platform != "win32"  # 1.15.3 ships no cp314 wheel
 pyyaml==6.0.4
 rich==15.0.0
 psutil==7.2.2
 matplotlib==3.10.9
-tqdm==4.70.1
+tqdm==4.70.1 ; sys_platform == "win32"
+tqdm>=4.66.5 ; sys_platform != "win32"      # the PyTorch CPU index mirrors tqdm only up to 4.66.5;
+                                            # uv's default first-index strategy rejects 4.70.1 on Linux
 sympy==1.13.3
 
 # --- Streamlit test server (previously requirements-app.txt) ----------------
