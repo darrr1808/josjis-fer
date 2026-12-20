@@ -17,7 +17,8 @@ torch==2.4.1+cpu ; sys_platform == "linux"
 torchvision==0.19.1+cpu ; sys_platform == "linux"
 
 # --- vision / data / training stack (all platforms) -------------------------
-mediapipe==1.2.3
+mediapipe==1.2.3 ; sys_platform == "win32"
+mediapipe>=1.2.3,<2 ; sys_platform != "win32"
 opencv-python==5.1.0.95 ; sys_platform == "win32"
 opencv-python-headless ; sys_platform != "win32"
 numpy==2.2.6

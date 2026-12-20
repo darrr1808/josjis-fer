@@ -39,3 +39,4 @@ Thumbs.db
 
 # local agent instructions
 AGENTS.md
+.worktrees/
