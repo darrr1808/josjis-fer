@@ -202,6 +202,8 @@ with tab_predict:
                 for k in ("img", "img_src", "img_true"):
                     st.session_state.pop(k, None)
                 img, img_src, img_true = None, "", None
+            if core.dataset_source() == "bundled":
+                st.caption("RAF-DB test sample (3,068 images) is bundled with this demo.")
         else:
             st.caption("RAF-DB images not found locally — upload a photo above.")
 
@@ -312,6 +314,45 @@ with tab_live:
             st.info("This server has no camera and no RAF-DB images. Use the Predict tab to "
                     "upload a face photo, or add streamlit-webrtc to requirements for "
                     "browser-camera live mode.")
+    elif not _cams and core.dataset_ready():
+        # Camera-less host with the test sample (e.g. Streamlit Community Cloud): the local
+        # MJPEG worker is unreachable through Cloud's proxy, so pre-compute annotated frames
+        # and play them in-page (client-side HTML/JS, no WebRTC or extra port needed).
+        st.caption("This host has no camera. The reel plays pre-computed RAF-DB test images "
+                   "(the bundled 3,068-image sample) client-side in your browser — no WebRTC "
+                   "needed.")
+        c1, c2, c3 = st.columns([1.4, 1, 1])
+        cond_live = c1.selectbox("Condition (applied live)", core.CONDITIONS, index=0,
+                                 format_func=core.COND_LABELS.get, key="live_cond")
+        n_frames = c2.selectbox("Frames", [12, 20, 30], index=1, key="live_reel_n")
+        if c3.button("▶️ Play test-image reel", key="live_reel_go", type="primary"):
+            from streamlit_app import reel
+            with st.spinner(f"Rendering {n_frames} frames…"):
+                _html, _frames = reel.build_reel(bundle, condition=cond_live, device=device,
+                                                 n=n_frames)
+            st.session_state["live_reel"] = {
+                "html": _html, "frames": _frames, "mid": mid, "cond": cond_live,
+                "n": len(_frames), "src": core.dataset_source(),
+            }
+        _saved = st.session_state.get("live_reel")
+        if _saved:
+            if _saved.get("mid") != mid or _saved.get("cond") != cond_live:
+                st.info("Selection changed — press **▶️ Play test-image reel** to render a "
+                        "reel for this checkpoint / condition.")
+            else:
+                from streamlit_app import reel
+                components.html(_saved["html"], height=reel.reel_height(340))
+                _frames = _saved["frames"]
+                _n = len(_frames)
+                _n_ok = sum(1 for f in _frames if f.get("pred") == f.get("true_label"))
+                st.caption(f"{_n} images from the bundled RAF-DB test sample · cycling at the "
+                           f"in-frame speed selector · {_n_ok}/{_n} correct")
+                with st.expander("Frames"):
+                    _rows = [{k: v for k, v in f.items() if k != "image"} for f in _frames]
+                    st.dataframe(pd.DataFrame(_rows), hide_index=True)
+        else:
+            st.info("Press **▶️ Play test-image reel** to render a short annotated reel of "
+                    "RAF-DB test images right here in the page.")
     else:
         src_opts = list(_cams) + (["Test images (RAF-DB)"] if core.dataset_ready() else [])
         if not src_opts:
