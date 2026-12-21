@@ -108,6 +108,10 @@ def device_for(kind: str):
 
 
 # -------------------------------------------------------------------------- data
+def _root_ready(root: Path, p: dict) -> bool:
+    return (root / p["test_csv"]).exists() and (root / p["image_root_subdir"]).exists()
+
+
 def _paths() -> dict:
     cfg = yaml.safe_load((ROOT / "configs" / "base.yaml").read_text(encoding="utf-8"))
     p = cfg["paths"]
@@ -117,6 +121,13 @@ def _paths() -> dict:
     override = os.environ.get("JOSJIS_DATASET_ROOT", "").strip()
     if override:
         p["dataset_root"] = override
+    # Dataset-less host (e.g. Streamlit Cloud): when the resolved dataset_root (env override
+    # or base.yaml) is not ready, fall back to the bundled RAF-DB test sample. A ready
+    # override always wins over demo_data.
+    if not _root_ready(Path(p["dataset_root"]), p):
+        demo = ROOT / "demo_data"
+        if _root_ready(demo, p):
+            p["dataset_root"] = str(demo)
     return p
 
 
@@ -124,10 +135,21 @@ def _paths() -> dict:
 def dataset_ready() -> bool:
     try:
         p = _paths()
-        root = Path(p["dataset_root"])
-        return (root / p["test_csv"]).exists() and (root / p["image_root_subdir"]).exists()
+        return _root_ready(Path(p["dataset_root"]), p)
     except Exception:  # noqa: BLE001
         return False
+
+
+def dataset_source() -> str | None:
+    """'local' | 'bundled' (repo demo_data/) | None when no test set is available."""
+    try:
+        if not dataset_ready():
+            return None
+        root = Path(_paths()["dataset_root"]).resolve()
+        demo = (ROOT / "demo_data").resolve()
+        return "bundled" if root == demo else "local"
+    except Exception:  # noqa: BLE001
+        return None
 
 
 @st.cache_resource(show_spinner=False)
@@ -149,6 +171,8 @@ def test_table() -> pd.DataFrame | None:
 def test_feats():
     p = _paths()
     fp = ROOT / p["features"]
+    if not fp.exists():
+        fp = ROOT / "demo_data" / "test_features.parquet"
     if not fp.exists():
         return None
     from src.data import load_features
