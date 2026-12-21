@@ -53,8 +53,10 @@ What works without RAF-DB:
 - **⚖️ Side-by-side** — the uploaded image through every in-repo checkpoint.
 - **📋 Models** — the results table from `models.json`.
 - **📊 Batch benchmark** — shows a "RAF-DB not found" note (needs the dataset).
-- **📷 Live** — uses the **viewer's browser camera** when `streamlit-webrtc` installed
-  (it is in `requirements.txt`); otherwise it shows a hint to use Predict instead.
+- **📷 Live** — off by default: shows a note that browser-camera live needs a TURN relay
+  (add `CLOUDFLARE_TURN_KEY_ID` + `CLOUDFLARE_TURN_KEY_API_TOKEN` under app Secrets) and
+  only starts the `streamlit-webrtc` streamer when you tick **Enable browser camera
+  (WebRTC)**. Without `streamlit-webrtc` it shows a hint to use Predict instead.
 
 Notes:
 

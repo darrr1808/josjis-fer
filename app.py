@@ -113,10 +113,17 @@ with st.sidebar:
     _prev_dev = st.session_state.get("device_key", "auto")
     if _prev_dev not in _opts:
         _prev_dev = "auto"
-    device = st.selectbox("Compute", _opts, index=_opts.index(_prev_dev),
-                          format_func=_dev_label,
-                          help="Auto: CUDA/ROCm GPU → discrete DirectML GPU → integrated "
-                               "DirectML GPU (iGPU) → CPU.")
+    if len(_profs) == 1 and _profs[0].get("kind") == "cpu":
+        # CPU-only host (e.g. Streamlit Community Cloud): a one-entry "Compute" dropdown looks
+        # broken, so state the resolved device as a caption and always use "auto".
+        device = "auto"
+        st.caption(f"Compute: {_auto['label']} — this public demo host has no GPU; "
+                   f"CPU-only (fastest cross-platform checkpoint preselected: E1).")
+    else:
+        device = st.selectbox("Compute", _opts, index=_opts.index(_prev_dev),
+                              format_func=_dev_label,
+                              help="Auto: CUDA/ROCm GPU → discrete DirectML GPU → integrated "
+                                   "DirectML GPU (iGPU) → CPU.")
     st.session_state["device_key"] = device
     dev_label = _auto["label"] if device == "auto" else _dev_label(device)
     if _auto.get("kind") == "cpu":
@@ -278,18 +285,29 @@ with tab_live:
                               help="EMA on class probabilities (0.65 old / 0.35 new) so the readout "
                                    "does not flicker frame to frame.")
         if webrtc_live.available():
-            st.info("Allow camera access in your browser when prompted. Frames are processed on "
-                    "this server's CPU; audio is not used.")
-            try:
-                import streamlit_webrtc as _sw
-                _bun = core.get_bundle(mid)
-                _sw.webrtc_streamer(
-                    key="cloud_live",
-                    **webrtc_live.streamer_kwargs(
-                        _bun, core.get_extractor() if _bun.uses_geo else None,
-                        core.device_for(device), dev_label, cond_live, crop_on, smooth_on))
-            except Exception as e:  # noqa: BLE001
-                st.error(f"Browser-camera live mode failed: {e}")
+            st.info("Browser-camera live mode sends frames from **your** browser to this server "
+                    "over WebRTC. Streamlit Community Cloud's proxy blocks WebRTC UDP, so a live "
+                    "stream only connects through a TURN relay — add the `CLOUDFLARE_TURN_KEY_ID` "
+                    "and `CLOUDFLARE_TURN_KEY_API_TOKEN` secrets to this app. Without them the "
+                    "streamer hangs at “Connection is taking longer than expected”. The **Predict** "
+                    "tab (upload a photo) works without a TURN relay.")
+            _webrtc_on = st.checkbox("Enable browser camera (WebRTC)", value=False,
+                                     key="cloud_webrtc_on",
+                                     help="Off by default: only start the WebRTC streamer once the "
+                                          "TURN secrets are configured.")
+            if _webrtc_on:
+                st.caption("Allow camera access in your browser when prompted. Frames are processed "
+                           f"on **{dev_label}**; audio is not used.")
+                try:
+                    import streamlit_webrtc as _sw
+                    _bun = core.get_bundle(mid)
+                    _sw.webrtc_streamer(
+                        key="cloud_live",
+                        **webrtc_live.streamer_kwargs(
+                            _bun, core.get_extractor() if _bun.uses_geo else None,
+                            core.device_for(device), dev_label, cond_live, crop_on, smooth_on))
+                except Exception as e:  # noqa: BLE001
+                    st.error(f"Browser-camera live mode failed: {e}")
         else:
             st.info("This server has no camera and no RAF-DB images. Use the Predict tab to "
                     "upload a face photo, or add streamlit-webrtc to requirements for "
@@ -420,7 +438,10 @@ with tab_stress:
 # =========================================================================== 3. BATCH
 with tab_batch:
     if not core.dataset_ready():
-        st.warning("RAF-DB test set not found on this machine — the batch tab needs the dataset.")
+        # Dataset-less host: stop here so no batch controls render at all.
+        st.info("Batch benchmark runs the checkpoint over the 3,068 RAF-DB test images, which are "
+                "not bundled in this public demo. Upload a photo in Predict, or run the app "
+                "locally with the dataset.")
     else:
         c1, c2, c3 = st.columns([1.2, 1, 1])
         cond_b = c1.selectbox("Condition", core.CONDITIONS, format_func=core.COND_LABELS.get,
