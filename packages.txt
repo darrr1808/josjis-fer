@@ -1,9 +1,5 @@
-# Debian/Ubuntu packages for Streamlit Community Cloud (installed with apt-get on the
-# Debian base image; the slim Python image has none of these by default).
-# OpenCV (opencv-python-headless) + MediaPipe need the GL / X11 client libs at import time,
-# and torch needs the OpenMP runtime.
 libgl1
-libglib2.0-0
+libglib2.0-0t64
 libsm6
 libxext6
 libxrender1

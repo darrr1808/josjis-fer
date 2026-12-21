@@ -19,9 +19,16 @@ only up to 4.66.5, so uv's first-index resolver rejects `tqdm==4.70.1`). Windows
 exact pins. Everything else is pinned identically. `requirements-app.txt` is legacy (its
 packages are already in `requirements.txt`).
 
-`packages.txt` (repo root, one Debian package per line) is read by Streamlit Cloud and
-installs the shared libs OpenCV/MediaPipe need at import time on the slim cloud image:
-`libgl1 libglib2.0-0 libsm6 libxext6 libxrender1 libxcb1 libgomp1`.
+`packages.txt` (repo root) is read by Streamlit Cloud and installed with `apt-get` on the
+Debian **trixie** (13) cloud image — it supplies the shared libs OpenCV/MediaPipe need at
+import time and the OpenMP runtime torch needs. Format is strict: **package names only, one
+per line, no `#` comments, no blank/whitespace lines, LF endings**. Streamlit Cloud's parser
+feeds the file to apt verbatim, so a comment line containing `/` (e.g. "GL / X11") makes
+apt fail with `E: Unsupported file / given on commandline`. Current list:
+`libgl1 libglib2.0-0t64 libsm6 libxext6 libxrender1 libxcb1 libgomp1` — note trixie has no
+`libglib2.0-0` (it was renamed in the 64-bit time_t transition; `libglib2.0-0t64` replaces
+it, and is pulled in transitively anyway). Verify names on trixie before adding any:
+`docker run --rm -v "$PWD:/app" -w /app debian:trixie bash -lc 'apt-get update -qq && xargs -a packages.txt apt-get install -y --no-install-recommends'`.
 
 ## a) Streamlit Community Cloud
 
@@ -51,7 +58,9 @@ What works without RAF-DB:
 
 Notes:
 
-- Free tier (Streamlit docs): 0.08–2 vCPU, 690 MB–2.7 GB RAM, Debian 11, US-hosted;
+- Free tier (Streamlit docs): 0.08–2 vCPU, 690 MB–2.7 GB RAM, US-hosted; the build image is
+  Debian **trixie** (13) with Python 3.14 (older docs said Debian 11/bullseye — the 2026-12
+  boot logs show `deb.debian.org/debian trixie`, so package names must be valid on trixie);
   **sleeps after 12 h with no traffic** — a visitor clicks "Yes, get this app back up!" to wake it
   (no auto-wake). If a page shows the "Oh no" error on first load, check the build log for the
   RAM peak (torch import + one bundle is the heavy part; only one bundle is loaded at a time).
